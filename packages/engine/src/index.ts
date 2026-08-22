@@ -15,3 +15,4 @@ export * from './resolve/resolver.js';
 export * from './content/load.js';
 export * from './assemble/assembler.js';
 export * from './assemble/render.js';
+export * from './projections/registry.js';

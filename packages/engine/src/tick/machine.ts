@@ -23,6 +23,12 @@ import { reflectAgentTag } from '../assemble/assembler.js';
 import type { Logger } from '../log.js';
 import { stepMortals } from '../mortals/sim.js';
 import type { Repository, StalledCause } from '../persistence/index.js';
+import {
+  foldState,
+  trustProjection,
+  worldProjection,
+  worshipProjection,
+} from '../projections/registry.js';
 import { classifyError } from '../providers/retry.js';
 import type { AttentionAgent } from './select.js';
 import { selectAttention } from './select.js';
@@ -109,6 +115,14 @@ export interface MachineDeps {
 function readAgentsPayload(event: SimEvent): AgentId[] {
   return (event.payload as { agents: AgentId[] }).agents;
 }
+
+/** Snapshot cadence (Task 11, Spec §A4.2): `world`/`trust`/`worship` snapshots are written every
+ * `SNAPSHOT_CADENCE_TICKS` ticks, at the `narrated` phase of the last tick in each window
+ * (mirrors `reflectEveryNTicks`'s "the Nth, 2Nth, ... completed tick" cadence: `(tick + 1) %
+ * SNAPSHOT_CADENCE_TICKS === 0`, so windows close at ticks 19, 39, 59, ...). Snapshots are
+ * written to the `snapshots` TABLE only (via `repo.saveSnapshot`) — never as events, so the
+ * event log's shape is never affected by this cadence. */
+const SNAPSHOT_CADENCE_TICKS = 20;
 
 /**
  * Owns the per-tick phase sequencing (Spec §A3.1): assembling -> thinking -> declared ->
@@ -294,8 +308,41 @@ export class TickMachine {
         return this.runMortals(branch, tick, allocSeq);
       case 'narrated':
         // Tick complete; the next step() call derives tick + 1 from this persisted phase.
+        this.writeSnapshotsIfDue(branch, tick);
         return;
     }
+  }
+
+  /**
+   * Writes `world`/`trust`/`worship` snapshots (`repo.saveSnapshot`, snapshots TABLE only — no
+   * event is ever appended for this) once every `SNAPSHOT_CADENCE_TICKS` ticks. Resume-safe: the
+   * `snapshots` table's primary key is `(run_id, branch_id, name, tick)`, so a second INSERT for
+   * a tick already snapshotted would throw — guarded here by checking whether a 'world' snapshot
+   * already exists at exactly this tick before writing any of the three.
+   */
+  private writeSnapshotsIfDue(branch: BranchId, tick: number): void {
+    if ((tick + 1) % SNAPSHOT_CADENCE_TICKS !== 0) {
+      return;
+    }
+    const { repo, runId, scenario } = this.deps;
+    const existing = repo.getSnapshot(runId, branch, 'world', tick);
+    if (existing && existing.tick === tick) {
+      return;
+    }
+
+    // Saves each projection's raw resumable fold STATE (not its public `project()` result) —
+    // `foldState`'s doc comment (`projections/registry.js`) explains why that distinction
+    // matters: `projectAt` resumes by calling `def.fold` directly on whatever was saved here.
+    const events = repo.readBranch(runId, branch, tick);
+    repo.saveSnapshot(runId, branch, tick, 'world', foldState(worldProjection, scenario, events));
+    repo.saveSnapshot(runId, branch, tick, 'trust', foldState(trustProjection, scenario, events));
+    repo.saveSnapshot(
+      runId,
+      branch,
+      tick,
+      'worship',
+      foldState(worshipProjection, scenario, events),
+    );
   }
 
   // --- assembling ---------------------------------------------------------

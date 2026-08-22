@@ -10,9 +10,11 @@ import type {
   Tool,
   ToolId,
 } from '@theogony/core';
+import type { CreateAssemblerDeps } from './assemble/assembler.js';
 import { createAssembler, createReflectRequestBuilder } from './assemble/assembler.js';
 import type { Logger } from './log.js';
 import type { Repository, RunRow, StalledCause } from './persistence/index.js';
+import { projectAt, trustProjection } from './projections/registry.js';
 import type { RetryPolicy } from './providers/retry.js';
 import { DEFAULT_RETRY_POLICY, withRetry } from './providers/retry.js';
 import { resolveTick } from './resolve/resolver.js';
@@ -84,12 +86,19 @@ export function createEngine(deps: EngineDeps): Engine {
   // The three-layer assembler (Task 8): `deps.assembler` (a plain function) remains the seam
   // tests can override; the reflect-request builder always uses the real internals since it
   // isn't part of the normative `Assembler` interface's injectable surface.
-  const assemblerDeps = {
+  const assemblerDeps: CreateAssemblerDeps = {
     scenario,
     tools: deps.tools,
     repo,
     runId,
     branch: (): BranchId => branch,
+    // Task 11: snapshot-backed trust projection, replacing the assembler's own default (the
+    // scenario's static initial matrix). `projectAt` transparently resumes from the latest
+    // `trust` snapshot at/before `tick` when one exists (see `writeSnapshotsIfDue`,
+    // `tick/machine.ts`), falling back to a from-scratch fold otherwise — either way the reader
+    // never has to know or care which path ran.
+    trust: (agent: AgentId, tick: number): Record<AgentId, number> =>
+      projectAt(repo, scenario, runId, branch, tick, trustProjection).trust[agent] ?? {},
   };
   const assembler: AssemblerFn =
     deps.assembler ??
