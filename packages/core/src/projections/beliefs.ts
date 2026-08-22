@@ -20,7 +20,11 @@ export interface Belief {
   truthful: boolean | null;
 }
 
-/** Event types that implicitly seed a 'witnessed' belief for any agent who can see them. */
+/**
+ * Event types that implicitly seed a 'witnessed' belief for any agent who can see them — the
+ * brief's literal list. `agent.died` is deliberately NOT here: it seeds no witnessed belief, so
+ * the only source of a checkable `alive:` claim is an explicit `belief.set`.
+ */
 const WITNESSABLE_TYPES = new Set([
   'agent.moved',
   'power.changed',

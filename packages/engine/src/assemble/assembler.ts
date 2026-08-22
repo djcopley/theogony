@@ -46,10 +46,14 @@ export interface AssembledContext {
 export interface Assembler {
   /** Pure w.r.t. the (branch, tick) event log: same log in, same context out. */
   assemble(agent: AgentId, tick: number): AssembledContext;
-  /** Packages an already-assembled context into a `ModelRequest`. Must be called for `agent`
-   * after `assemble(agent, tick)` for the tool defs (the agent's currently granted tools) to
-   * reflect that tick — `toRequest` itself takes no `tick` per the normative interface, so it
-   * reads the grant snapshot `assemble` cached for `agent`. */
+  /**
+   * Packages an already-assembled context into a `ModelRequest`. `ctx` MUST be the exact object
+   * `assemble(agent, tick)` returned (for the same `agent`) — `AssembledContext`'s shape is
+   * pinned to three strings (no room for a tick/grant marker), so this implementation tracks the
+   * tool-grant snapshot for `ctx` via object identity rather than by (agent, tick). Passing a
+   * `ctx` this `Assembler` never produced, or the right `ctx` for the wrong `agent`, throws
+   * (rather than silently substituting stale or empty tool defs).
+   */
   toRequest(ctx: AssembledContext, agent: AgentId): ModelRequest;
 }
 
@@ -150,8 +154,10 @@ export function createAssembler(deps: CreateAssemblerDeps): Assembler {
     return system;
   }
 
-  // Populated by assemble(), read by toRequest() for the same agent (see the interface doc above).
-  const lastGrantedToolIds = new Map<AgentId, ToolId[]>();
+  // Populated by assemble() for the exact ctx object it returns, read by toRequest() — keyed by
+  // object identity (not by agent) so a stale or foreign ctx can never silently pick up another
+  // call's grant snapshot (see the Assembler.toRequest doc above).
+  const contextMeta = new WeakMap<AssembledContext, { agent: AgentId; grantedToolIds: ToolId[] }>();
 
   function assemble(agent: AgentId, tick: number): AssembledContext {
     const allEvents = repo.readBranch(runId, branch(), tick);
@@ -180,10 +186,6 @@ export function createAssembler(deps: CreateAssemblerDeps): Assembler {
     const agentState = world.agents[agent];
     const power = agentState?.power ?? 0;
     const grantedTools = sortedTools.filter((t) => agentState?.tools.includes(t.id));
-    lastGrantedToolIds.set(
-      agent,
-      grantedTools.map((t) => t.id),
-    );
 
     let history: string[] = [];
     for (let t = 0; t < tick; t++) {
@@ -197,13 +199,31 @@ export function createAssembler(deps: CreateAssemblerDeps): Assembler {
       volatile = buildVolatile(history, thisTickEvents, agent, inbox, power, grantedTools, tick);
     }
 
-    return { system: computeSystem(agent), derived, volatile };
+    const ctx: AssembledContext = { system: computeSystem(agent), derived, volatile };
+    contextMeta.set(ctx, {
+      agent,
+      grantedToolIds: grantedTools.map((t) => t.id),
+    });
+    return ctx;
   }
 
   function toRequest(ctx: AssembledContext, agent: AgentId): ModelRequest {
+    const meta = contextMeta.get(ctx);
+    if (!meta) {
+      throw new Error(
+        "Assembler.toRequest: ctx was not produced by this Assembler's assemble() (or is stale " +
+          '— e.g. a plain object literal matching the AssembledContext shape). Call ' +
+          'assemble(agent, tick) and pass its exact return value to toRequest.',
+      );
+    }
+    if (meta.agent !== agent) {
+      throw new Error(
+        `Assembler.toRequest: ctx was assembled for agent '${meta.agent}', not '${agent}' — pass the same agent id used in the assemble() call that produced this ctx.`,
+      );
+    }
+
     const persona = personaByAgent.get(agent);
-    const grantedIds = lastGrantedToolIds.get(agent) ?? [];
-    const toolDefs = grantedIds
+    const toolDefs = meta.grantedToolIds
       .map((id) => tools.get(id))
       .filter((t): t is Tool => t !== undefined)
       .map((t) => ({

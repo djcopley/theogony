@@ -408,8 +408,11 @@ export class TickMachine {
    * Every `scenario.reflectEveryNTicks` ticks (default 5; the Nth, 2Nth, ... completed tick —
    * `(tick + 1) % n === 0`), issues one extra cheap model call per agent selected this tick to
    * rewrite their self-narrative. Idempotent on resume: a `model_calls` row already tagged
-   * `<agent>#reflect` for this tick means the attempt was already made (whether or not it
-   * produced an `agent.reflected` event), so it is not repeated.
+   * `<agent>#reflect` for this tick with `status: 'ok'` means the call already completed
+   * (whether or not it produced an `agent.reflected` event — an empty response is a legitimate
+   * completed outcome, not a failure), so it is not repeated. An `'error'` row does NOT count as
+   * completed — mirrors the declare step's resume semantics (a failed attempt is retried, not
+   * permanently given up on).
    */
   private async runReflectionStep(
     branch: BranchId,
@@ -429,8 +432,13 @@ export class TickMachine {
       return;
     }
 
-    const attempted = new Set(repo.listModelCalls(runId, branch, tick).map((r) => r.agent));
-    const toReflect = selected.filter((id) => !attempted.has(reflectAgentTag(id)));
+    const completed = new Set(
+      repo
+        .listModelCalls(runId, branch, tick)
+        .filter((r) => r.status === 'ok')
+        .map((r) => r.agent),
+    );
+    const toReflect = selected.filter((id) => !completed.has(reflectAgentTag(id)));
     if (toReflect.length === 0) {
       return;
     }

@@ -28,7 +28,11 @@ const noopTool: Tool = {
 const TOOLS = new Map<string, Tool>([['noop', noopTool]]);
 const AGENT_NAMES = ['Zeus', 'Hera', 'Poseidon'];
 
-function makeScenario(agentsPerTick: number, maxConcurrentAgents = 8): Scenario {
+function makeScenario(
+  agentsPerTick: number,
+  maxConcurrentAgents = 8,
+  reflectEveryNTicks = 5,
+): Scenario {
   return ScenarioSchema.parse({
     id: 'triad-test',
     name: 'Triad Test',
@@ -53,6 +57,7 @@ function makeScenario(agentsPerTick: number, maxConcurrentAgents = 8): Scenario 
     maxConcurrentAgents,
     tokenCeiling: null,
     agentsPerTick,
+    reflectEveryNTicks,
   });
 }
 
@@ -482,6 +487,129 @@ describe('kill-and-resume', () => {
     const finalStatus = engine2.status();
     expect(finalStatus.phase).toBe('narrated');
     expect(finalStatus.tick).toBe(0);
+
+    repo2.close();
+  });
+});
+
+describe('reflection resume-safety', () => {
+  let dbDir: string;
+  let dbPath: string;
+  let promptDir: string;
+
+  beforeEach(() => {
+    dbDir = mkdtempSync(join(tmpdir(), 'theogony-db-'));
+    dbPath = join(dbDir, 'run.db');
+    promptDir = makePromptDir();
+  });
+
+  afterEach(() => {
+    rmSync(dbDir, { recursive: true, force: true });
+    rmSync(promptDir, { recursive: true, force: true });
+  });
+
+  it("a crash mid-reflection (after some agents' reflect calls already completed) resumes " +
+    'without duplicating any completed reflect model call or agent.reflected event', async () => {
+    // reflectEveryNTicks: 1 -> the very first tick (tick 0) is a reflection tick.
+    const scenario = makeScenario(3, 8, 1);
+    const control = createControllableProvider();
+
+    const repo1 = openRepository(dbPath);
+    const engine: Engine = createEngine({
+      repo: repo1,
+      provider: control.provider,
+      rng: createRng('s'),
+      logger: createLogger(() => {}),
+      scenario,
+      tools: TOOLS,
+      promptDir,
+    });
+
+    const stepPromise = engine.step();
+    await flush();
+
+    // All three declare a real action, so the declare step is fully done (no agent will be
+    // re-run for declaring on resume) — isolates this test to the reflection sub-step.
+    control.resolve('zeus', { toolCalls: [{ name: 'noop', args: {} }] });
+    control.resolve('hera', { toolCalls: [{ name: 'noop', args: {} }] });
+    control.resolve('poseidon', { toolCalls: [{ name: 'noop', args: {} }] });
+    await flush();
+    await flush(); // let the reflection sub-step's calls register as pending
+
+    control.resolve('zeus#reflect', { toolCalls: [], text: 'Zeus reflects on the day.' });
+    // Hera's reflect call completes successfully but with nothing new to say (empty text) —
+    // a legitimate 'ok' outcome that must not be retried, even though it produced no event.
+    control.resolve('hera#reflect', { toolCalls: [], text: '' });
+    control.reject('poseidon#reflect', new Error('simulated crash'));
+
+    await expect(stepPromise).rejects.toThrow('simulated crash');
+
+    const branch = engine.currentBranch();
+    const reflectCallsBeforeCrash = repo1
+      .listModelCalls(scenario.id, branch, 0)
+      .filter((c) => c.agent.endsWith('#reflect'));
+    expect(reflectCallsBeforeCrash.map((c) => `${c.agent}:${c.status}`).sort()).toEqual(
+      ['hera#reflect:ok', 'poseidon#reflect:error', 'zeus#reflect:ok'].sort(),
+    );
+    const reflectedBeforeCrash = repo1
+      .readTick(scenario.id, branch, 0)
+      .filter((e) => e.type === 'agent.reflected');
+    expect(reflectedBeforeCrash.map((e) => e.actor)).toEqual(['zeus']);
+    repo1.close();
+
+    // Resume: a fresh repo + engine over the same db, with a deterministic stub provider
+    // scripted only for poseidon's retried reflect call.
+    const repo2 = openRepository(dbPath);
+    const resumeProvider = createStubProvider(
+      {
+        responses: {
+          'poseidon#reflect@0': {
+            toolCalls: [],
+            text: 'Poseidon reflects after surviving the storm.',
+          },
+        },
+        fallback: 'idle',
+      },
+      createRng('s2'),
+    );
+    const engine2 = createEngine({
+      repo: repo2,
+      provider: resumeProvider,
+      rng: createRng('s'),
+      logger: createLogger(() => {}),
+      scenario,
+      tools: TOOLS,
+      promptDir,
+    });
+
+    await engine2.step();
+
+    const branch2 = engine2.currentBranch();
+    const finalStatus = engine2.status();
+    expect(finalStatus.phase).toBe('narrated');
+    expect(finalStatus.tick).toBe(0);
+
+    const reflectCallsFinal = repo2
+      .listModelCalls(scenario.id, branch2, 0)
+      .filter((c) => c.agent.endsWith('#reflect'));
+    // zeus/hera: exactly one call each (their 'ok' row from before the crash — NOT repeated).
+    expect(reflectCallsFinal.filter((c) => c.agent === 'zeus#reflect')).toHaveLength(1);
+    expect(reflectCallsFinal.filter((c) => c.agent === 'hera#reflect')).toHaveLength(1);
+    // poseidon: the original failed attempt, plus exactly one retry — not repeated further.
+    expect(reflectCallsFinal.filter((c) => c.agent === 'poseidon#reflect')).toHaveLength(2);
+    expect(
+      reflectCallsFinal.filter((c) => c.agent === 'poseidon#reflect' && c.status === 'ok'),
+    ).toHaveLength(1);
+
+    const reflectedFinal = repo2
+      .readTick(scenario.id, branch2, 0)
+      .filter((e) => e.type === 'agent.reflected');
+    // Exactly one event per agent that ever produced a narrative — no duplicates, and no event
+    // at all for hera (whose completed call had nothing new to say).
+    expect(reflectedFinal.filter((e) => e.actor === 'zeus')).toHaveLength(1);
+    expect(reflectedFinal.filter((e) => e.actor === 'hera')).toHaveLength(0);
+    expect(reflectedFinal.filter((e) => e.actor === 'poseidon')).toHaveLength(1);
+    expect(reflectedFinal).toHaveLength(2);
 
     repo2.close();
   });

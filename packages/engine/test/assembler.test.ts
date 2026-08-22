@@ -276,6 +276,43 @@ describe('createAssembler', () => {
     const ctx = assembler.assemble('zeus', 0);
     expect(ctx.derived).toContain('poseidon: 0.99');
   });
+
+  it('toRequest throws a descriptive Error when ctx was never produced by this assembler', () => {
+    const tools = loadTools();
+    const assembler = createAssembler({
+      scenario,
+      tools,
+      repo,
+      runId: scenario.id,
+      branch: () => BRANCH,
+    });
+    // A hand-built object matching AssembledContext's three-string shape, but never returned by
+    // assemble() — a direct Assembler caller could construct/cache one of these by mistake.
+    const foreignCtx = {
+      system: 'sys',
+      derived: 'derived',
+      volatile: '[[meta agent=zeus tick=0]]',
+    };
+    expect(() => assembler.toRequest(foreignCtx, 'zeus')).toThrow(
+      /ctx was not produced by this Assembler's assemble\(\)/,
+    );
+  });
+
+  it("toRequest throws when called with a ctx assembled for a different agent (misuse can't " +
+    "silently pick up the wrong agent's tool grants)", () => {
+    const tools = loadTools();
+    const assembler = createAssembler({
+      scenario,
+      tools,
+      repo,
+      runId: scenario.id,
+      branch: () => BRANCH,
+    });
+    const zeusCtx = assembler.assemble('zeus', 0);
+    expect(() => assembler.toRequest(zeusCtx, 'poseidon')).toThrow(
+      /ctx was assembled for agent 'zeus', not 'poseidon'/,
+    );
+  });
 });
 
 describe('assembler integration: prompt/response files on disk', () => {
