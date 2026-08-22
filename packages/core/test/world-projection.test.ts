@@ -138,7 +138,7 @@ describe('projectWorld', () => {
     ]);
   });
 
-  it('death: power dropping to zero-or-below is reflected via a separate agent.died event', () => {
+  it('death: power dropping to zero-or-below is reflected via a separate agent.died event, and clamps at 0', () => {
     const s = scenario();
     const events: SimEvent[] = [
       baseEvent({
@@ -161,7 +161,10 @@ describe('projectWorld', () => {
       }),
     ];
     const world = projectWorld(s, events);
-    expect(world.agents.poseidon?.power).toBe(-5);
+    // Clamped at 0, not left at the raw -5 the delta implies: `power` is never negative in a
+    // projected WorldState (Task 7, Spec §10 invariant (a)) — `agent.died` is what actually
+    // marks the kill, computed separately from the unclamped delta.
+    expect(world.agents.poseidon?.power).toBe(0);
     expect(world.agents.poseidon?.alive).toBe(false);
   });
 

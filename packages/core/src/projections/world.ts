@@ -68,9 +68,12 @@ export function foldWorld(state: WorldState, ev: SimEvent): WorldState {
       const payload = ev.payload as { agent: string; delta: number; reason: string };
       const agent = next.agents[payload.agent];
       if (agent) {
+        // Clamped at 0: a lethal `smite` (or any delta larger than current power) must not
+        // leave the agent's power negative in the projected world — `agent.died` (emitted
+        // alongside, computed from the unclamped delta) is what actually marks the kill.
         next.agents = {
           ...next.agents,
-          [payload.agent]: { ...agent, power: agent.power + payload.delta },
+          [payload.agent]: { ...agent, power: Math.max(0, agent.power + payload.delta) },
         };
       }
       return next;

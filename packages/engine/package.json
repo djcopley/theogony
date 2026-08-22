@@ -16,6 +16,7 @@
     "zod": "^4.0.0"
   },
   "devDependencies": {
-    "@types/better-sqlite3": "^7.6.11"
+    "@types/better-sqlite3": "^7.6.11",
+    "fast-check": "^3.23.1"
   }
 }
