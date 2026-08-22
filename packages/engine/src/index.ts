@@ -4,3 +4,5 @@ import { CORE_PACKAGE_NAME } from '@theogony/core';
 export const ENGINE_PACKAGE_NAME = '@theogony/engine';
 
 export const ENGINE_DEPENDS_ON = CORE_PACKAGE_NAME;
+
+export * from './persistence/index.js';
