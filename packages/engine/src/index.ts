@@ -9,3 +9,5 @@ export * from './persistence/index.js';
 export * from './providers/stub.js';
 export * from './providers/registry.js';
 export * from './log.js';
+export * from './engine.js';
+export * from './tick/select.js';

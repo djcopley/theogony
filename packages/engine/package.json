@@ -10,7 +10,9 @@
   },
   "dependencies": {
     "@theogony/core": "workspace:*",
-    "better-sqlite3": "^11.5.0"
+    "better-sqlite3": "^11.5.0",
+    "p-limit": "^4.0.0",
+    "zod": "^4.0.0"
   },
   "devDependencies": {
     "@types/better-sqlite3": "^7.6.11"
