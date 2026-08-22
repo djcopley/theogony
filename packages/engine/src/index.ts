@@ -13,3 +13,5 @@ export * from './engine.js';
 export * from './tick/select.js';
 export * from './resolve/resolver.js';
 export * from './content/load.js';
+export * from './assemble/assembler.js';
+export * from './assemble/render.js';

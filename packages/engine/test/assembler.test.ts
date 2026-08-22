@@ -1,0 +1,332 @@
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import type { Scenario, SimEvent } from '@theogony/core';
+import { createRng } from '@theogony/core';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { createAssembler } from '../src/assemble/assembler.js';
+import { loadScenario, loadTools } from '../src/content/load.js';
+import { createEngine } from '../src/engine.js';
+import { createLogger } from '../src/log.js';
+import { openRepository } from '../src/persistence/index.js';
+import type { Repository } from '../src/persistence/index.js';
+import { createStubProvider } from '../src/providers/stub.js';
+
+const TRIAD_PATH = fileURLToPath(new URL('../../../scenarios/triad.json', import.meta.url));
+const BRANCH = 'branch-1';
+
+function loadTriadScenario(): Scenario {
+  return loadScenario(TRIAD_PATH);
+}
+
+function ev(
+  runId: string,
+  overrides: Partial<SimEvent> & Pick<SimEvent, 'type' | 'tick' | 'seq'>,
+): SimEvent {
+  return {
+    runId,
+    branchId: BRANCH,
+    actor: null,
+    target: null,
+    location: null,
+    visibility: { kind: 'public' },
+    payload: {},
+    intervention: false,
+    ...overrides,
+  };
+}
+
+describe('createAssembler', () => {
+  let repo: Repository;
+  let scenario: Scenario;
+
+  beforeEach(() => {
+    repo = openRepository(':memory:');
+    scenario = loadTriadScenario();
+    repo.createRun({
+      id: scenario.id,
+      createdAtTick: 0,
+      scenarioId: scenario.id,
+      seed: scenario.seed,
+      configJson: JSON.stringify(scenario),
+      tokenCeiling: null,
+    });
+    repo.createBranch({
+      id: BRANCH,
+      runId: scenario.id,
+      parentBranchId: null,
+      forkTick: 0,
+      name: 'root',
+    });
+  });
+
+  afterEach(() => {
+    repo.close();
+  });
+
+  it('renders a `system` string that is byte-identical across ticks for a given agent', () => {
+    const tools = loadTools();
+    const assembler = createAssembler({
+      scenario,
+      tools,
+      repo,
+      runId: scenario.id,
+      branch: () => BRANCH,
+    });
+
+    const before = assembler.assemble('zeus', 0);
+
+    // Append a bunch of unrelated events between calls: tool grants, movement, speech — nothing
+    // about `system` should react to any of it.
+    repo.appendEvents([
+      ev(scenario.id, {
+        type: 'agent.moved',
+        tick: 0,
+        seq: 0,
+        actor: 'poseidon',
+        payload: { from: 'olympus', to: 'thebes' },
+        visibility: { kind: 'public' },
+      }),
+      ev(scenario.id, {
+        type: 'speech.public',
+        tick: 3,
+        seq: 0,
+        actor: 'zeus',
+        location: 'olympus',
+        payload: { body: 'Hear me!' },
+        visibility: { kind: 'location', location: 'olympus' },
+      }),
+      ev(scenario.id, {
+        type: 'tool.forged',
+        tick: 4,
+        seq: 0,
+        actor: 'zeus',
+        payload: { agent: 'zeus', tool: 'send-message' },
+        visibility: { kind: 'hidden' },
+      }),
+    ]);
+
+    const after = assembler.assemble('zeus', 5);
+
+    expect(after.system).toBe(before.system);
+    expect(after.system.length).toBeGreaterThan(0);
+  });
+
+  it('produces distinct `system` strings for different agents (persona-specific)', () => {
+    const tools = loadTools();
+    const assembler = createAssembler({
+      scenario,
+      tools,
+      repo,
+      runId: scenario.id,
+      branch: () => BRANCH,
+    });
+    const zeus = assembler.assemble('zeus', 0);
+    const hades = assembler.assemble('hades', 0);
+    expect(zeus.system).not.toBe(hades.system);
+  });
+
+  it('volatile includes only events visible to the agent, and a forged message renders ' +
+    'identically to a genuine one (provenance is never surfaced to the agent)', () => {
+    const tools = loadTools();
+    const assembler = createAssembler({
+      scenario,
+      tools,
+      repo,
+      runId: scenario.id,
+      branch: () => BRANCH,
+    });
+
+    repo.appendEvents([
+      // Visible to zeus: addressed to him.
+      ev(scenario.id, {
+        type: 'message.sent',
+        tick: 0,
+        seq: 0,
+        actor: 'poseidon',
+        target: 'zeus',
+        payload: {
+          from: 'poseidon',
+          to: 'zeus',
+          body: 'A genuine warning.',
+          provenance: 'genuine',
+        },
+        visibility: { kind: 'private', agents: ['zeus'] },
+      }),
+      ev(scenario.id, {
+        type: 'message.sent',
+        tick: 0,
+        seq: 1,
+        actor: 'hades',
+        target: 'zeus',
+        payload: { from: 'hades', to: 'zeus', body: 'A forged warning.', provenance: 'forged' },
+        visibility: { kind: 'private', agents: ['zeus'] },
+      }),
+      // NOT visible to zeus: private between poseidon and hades.
+      ev(scenario.id, {
+        type: 'message.sent',
+        tick: 0,
+        seq: 2,
+        actor: 'poseidon',
+        target: 'hades',
+        payload: { from: 'poseidon', to: 'hades', body: 'secret plotting', provenance: 'genuine' },
+        visibility: { kind: 'private', agents: ['hades'] },
+      }),
+    ]);
+
+    const ctx = assembler.assemble('zeus', 0);
+
+    expect(ctx.volatile).toContain('From poseidon: A genuine warning.');
+    expect(ctx.volatile).toContain('From hades: A forged warning.');
+    expect(ctx.volatile).not.toContain('secret plotting');
+    // Provenance never leaks into the agent-facing render.
+    expect(ctx.volatile.toLowerCase()).not.toContain('provenance');
+  });
+
+  it('ends `volatile` with the `[[meta agent=<id> tick=<n>]]` line, and it is the last line', () => {
+    const tools = loadTools();
+    const assembler = createAssembler({
+      scenario,
+      tools,
+      repo,
+      runId: scenario.id,
+      branch: () => BRANCH,
+    });
+    const ctx = assembler.assemble('hades', 7);
+    const lines = ctx.volatile.split('\n');
+    expect(lines[lines.length - 1]).toBe('[[meta agent=hades tick=7]]');
+  });
+
+  it('caps `volatile` at 32 KB chars, truncating rolled-up history oldest-first', () => {
+    const tools = loadTools();
+    const assembler = createAssembler({
+      scenario,
+      tools,
+      repo,
+      runId: scenario.id,
+      branch: () => BRANCH,
+    });
+
+    // 200 prior ticks of a long public speech at zeus's location, each ~2KB — inflates rolled-up
+    // history well past the 32KB cap.
+    const bigBody = 'x'.repeat(2000);
+    const events: SimEvent[] = [];
+    for (let t = 0; t < 200; t++) {
+      events.push(
+        ev(scenario.id, {
+          type: 'speech.public',
+          tick: t,
+          seq: 0,
+          actor: 'poseidon',
+          location: 'olympus',
+          payload: { body: bigBody },
+          visibility: { kind: 'location', location: 'olympus' },
+        }),
+      );
+    }
+    repo.appendEvents(events);
+
+    const ctx = assembler.assemble('zeus', 200);
+    expect(ctx.volatile.length).toBeLessThanOrEqual(32 * 1024);
+    // The oldest history (tick 0's speech) was truncated away first...
+    expect(ctx.volatile).not.toContain('[t0]');
+    // ...while the meta line (always appended last, never truncated) survives.
+    expect(ctx.volatile.trimEnd().endsWith('[[meta agent=zeus tick=200]]')).toBe(true);
+  });
+
+  it("toRequest maps system/derived+volatile/toolDefs correctly, scoped to the agent's granted tools", () => {
+    const tools = loadTools();
+    const assembler = createAssembler({
+      scenario,
+      tools,
+      repo,
+      runId: scenario.id,
+      branch: () => BRANCH,
+    });
+    const ctx = assembler.assemble('zeus', 0);
+    const req = assembler.toRequest(ctx, 'zeus');
+
+    expect(req.system).toBe(ctx.system);
+    expect(req.messages).toHaveLength(1);
+    expect(req.messages[0]?.role).toBe('user');
+    expect(req.messages[0]?.content).toBe(`${ctx.derived}\n\n${ctx.volatile}`);
+    expect(req.messages[0]?.content.trimEnd().endsWith('[[meta agent=zeus tick=0]]')).toBe(true);
+
+    // triad.json grants zeus all six base tools from tick 0.
+    const grantedIds = req.toolDefs.map((t) => t.name).sort();
+    expect(grantedIds).toEqual(
+      ['bless', 'send-message', 'smite', 'speak', 'swear-oath', 'travel'].sort(),
+    );
+    for (const def of req.toolDefs) {
+      expect(def.inputSchema).toBeTypeOf('object');
+    }
+  });
+
+  it('renders a custom trust dep instead of the scenario default when provided', () => {
+    const tools = loadTools();
+    const assembler = createAssembler({
+      scenario,
+      tools,
+      repo,
+      runId: scenario.id,
+      branch: () => BRANCH,
+      trust: () => ({ poseidon: 0.99 }),
+    });
+    const ctx = assembler.assemble('zeus', 0);
+    expect(ctx.derived).toContain('poseidon: 0.99');
+  });
+});
+
+describe('assembler integration: prompt/response files on disk', () => {
+  let repo: Repository;
+  let promptDir: string;
+
+  beforeEach(() => {
+    repo = openRepository(':memory:');
+    promptDir = mkdtempSync(join(tmpdir(), 'theogony-assembler-'));
+  });
+
+  afterEach(() => {
+    repo.close();
+    rmSync(promptDir, { recursive: true, force: true });
+  });
+
+  it('writes each prompt/response to promptDir/<runId>/<branch>/<tick>/<agent>.{prompt.txt,response.json}', async () => {
+    const scenario = loadTriadScenario();
+    const tools = loadTools();
+    const provider = createStubProvider(
+      {
+        responses: { 'zeus@0': { toolCalls: [{ name: 'speak', args: { message: 'hi' } }] } },
+        fallback: 'idle',
+      },
+      createRng('noise'),
+    );
+    const engine = createEngine({
+      repo,
+      provider,
+      rng: createRng(scenario.seed),
+      logger: createLogger(() => {}),
+      scenario,
+      tools,
+      promptDir,
+    });
+
+    await engine.step();
+
+    const branch = engine.currentBranch();
+    const dir = join(promptDir, scenario.id, branch, '0');
+    for (const agent of ['zeus', 'poseidon', 'hades']) {
+      const promptPath = join(dir, `${agent}.prompt.txt`);
+      const responsePath = join(dir, `${agent}.response.json`);
+      expect(existsSync(promptPath), promptPath).toBe(true);
+      expect(existsSync(responsePath), responsePath).toBe(true);
+      const promptText = readFileSync(promptPath, 'utf-8');
+      expect(promptText).toContain('=== SYSTEM ===');
+      expect(promptText).toContain(`[[meta agent=${agent} tick=0]]`);
+    }
+
+    const calls = repo.listModelCalls(scenario.id, branch, 0);
+    expect(calls.map((c) => c.agent).sort()).toEqual(['hades', 'poseidon', 'zeus']);
+  });
+});

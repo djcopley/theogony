@@ -2,7 +2,6 @@ import type {
   AgentId,
   BranchId,
   ModelProvider,
-  ModelRequest,
   RNG,
   RunId,
   Scenario,
@@ -11,14 +10,14 @@ import type {
   Tool,
   ToolId,
 } from '@theogony/core';
-import { z } from 'zod';
+import { createAssembler, createReflectRequestBuilder } from './assemble/assembler.js';
 import type { Logger } from './log.js';
 import type { Repository, RunRow } from './persistence/index.js';
 import { resolveTick } from './resolve/resolver.js';
-import type { AgentTickStatus, Assembler, Resolver } from './tick/machine.js';
+import type { AgentTickStatus, AssemblerFn, Resolver } from './tick/machine.js';
 import { TickMachine } from './tick/machine.js';
 
-export type { Assembler, AgentTickStatus, Resolver } from './tick/machine.js';
+export type { AssemblerFn, AgentTickStatus, Resolver } from './tick/machine.js';
 
 export interface EngineDeps {
   repo: Repository;
@@ -27,8 +26,8 @@ export interface EngineDeps {
   logger: Logger;
   scenario: Scenario;
   tools: Map<ToolId, Tool>;
-  /** Optional until Task 8; defaults to a trivial assembler. */
-  assembler?: Assembler;
+  /** Defaults to the real three-layer `createAssembler` (Task 8); overridable for tests. */
+  assembler?: AssemblerFn;
   /** Wall-clock ONLY for latency measurement, never simulation logic. */
   now?: () => number;
   /** Where prompt/response bodies for model calls are written (Task 3 schema). */
@@ -58,22 +57,6 @@ export interface Engine {
 
 const ROOT_BRANCH_NAME = 'root';
 
-/** Trivial assembler (until Task 8): a minimal request whose last line is the meta marker. */
-function defaultAssembler(tools: Map<ToolId, Tool>): Assembler {
-  const toolDefs = [...tools.values()].map((tool) => ({
-    name: tool.id,
-    description: tool.description,
-    inputSchema: z.toJSONSchema(tool.argsSchema) as Record<string, unknown>,
-  }));
-  return (agentId: AgentId, tick: number): ModelRequest => ({
-    system: '',
-    messages: [{ role: 'user', content: `[[meta agent=${agentId} tick=${tick}]]` }],
-    model: 'stub',
-    maxTokens: 1024,
-    toolDefs,
-  });
-}
-
 /**
  * Creates or resumes an Engine (Spec §A3.1). If the run doesn't exist yet in `deps.repo`, this
  * creates the run and its root branch (fresh start at tick 0). Otherwise it resumes: the next
@@ -82,13 +65,31 @@ function defaultAssembler(tools: Map<ToolId, Tool>): Assembler {
 export function createEngine(deps: EngineDeps): Engine {
   const { repo, scenario } = deps;
   const now = deps.now ?? ((): number => Date.now());
-  const assembler = deps.assembler ?? defaultAssembler(deps.tools);
   const runId: RunId = scenario.id;
   const rootBranchId: BranchId = `${runId}-root`;
 
   let branch = rootBranchId;
   let paused = false;
   const listeners = new Set<(events: SimEvent[]) => void>();
+
+  // The three-layer assembler (Task 8): `deps.assembler` (a plain function) remains the seam
+  // tests can override; the reflect-request builder always uses the real internals since it
+  // isn't part of the normative `Assembler` interface's injectable surface.
+  const assemblerDeps = {
+    scenario,
+    tools: deps.tools,
+    repo,
+    runId,
+    branch: (): BranchId => branch,
+  };
+  const assembler: AssemblerFn =
+    deps.assembler ??
+    ((): AssemblerFn => {
+      const coreAssembler = createAssembler(assemblerDeps);
+      return (agentId: AgentId, tick: number) =>
+        coreAssembler.toRequest(coreAssembler.assemble(agentId, tick), agentId);
+    })();
+  const reflect = createReflectRequestBuilder(assemblerDeps);
 
   if (repo.getRun(runId) === null) {
     repo.createRun({
@@ -122,6 +123,7 @@ export function createEngine(deps: EngineDeps): Engine {
     scenario,
     tools: deps.tools,
     assembler,
+    reflect,
     now,
     promptDir: deps.promptDir,
     resolver: deps.resolver ?? resolveTick,

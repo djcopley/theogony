@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type {
@@ -20,6 +19,7 @@ import type {
 } from '@theogony/core';
 import { TICK_PHASES, projectWorld } from '@theogony/core';
 import pLimit from 'p-limit';
+import { reflectAgentTag } from '../assemble/assembler.js';
 import type { Logger } from '../log.js';
 import type { Repository } from '../persistence/index.js';
 import type { AttentionAgent } from './select.js';
@@ -77,8 +77,10 @@ export const noopResolver: Resolver = (_state, declared) =>
     }),
   );
 
-/** Builds a `ModelRequest` for one agent's think step. */
-export type Assembler = (agentId: AgentId, tick: number) => ModelRequest;
+/** Builds a `ModelRequest` for one agent's think step. `createEngine`'s default wraps the real
+ * three-layer `Assembler` (`../assemble/assembler.js`) into this shape; kept distinct from that
+ * normative interface so it stays a plain, injectable function for tests. */
+export type AssemblerFn = (agentId: AgentId, tick: number) => ModelRequest;
 
 export interface MachineDeps {
   repo: Repository;
@@ -87,7 +89,10 @@ export interface MachineDeps {
   logger: Logger;
   scenario: Scenario;
   tools: Map<ToolId, Tool>;
-  assembler: Assembler;
+  assembler: AssemblerFn;
+  /** Builds the self-narrative rewrite request (Task 8 reflection cadence); always provided
+   * by `createEngine`, not part of the injectable `assembler` seam. */
+  reflect: (agentId: AgentId, tick: number) => ModelRequest;
   now: () => number;
   promptDir: string;
   resolver: Resolver;
@@ -280,6 +285,18 @@ export class TickMachine {
   // --- thinking ------------------------------------------------------------
 
   private async runThinking(branch: BranchId, tick: number, allocSeq: () => number): Promise<void> {
+    await this.runDeclareStep(branch, tick, allocSeq);
+    // Reflection runs after declaration regardless of whether this call had any declaring to do
+    // (e.g. a resume where every agent already declared) — its own idempotency check (below)
+    // makes it safe to invoke unconditionally here.
+    await this.runReflectionStep(branch, tick, allocSeq);
+  }
+
+  private async runDeclareStep(
+    branch: BranchId,
+    tick: number,
+    allocSeq: () => number,
+  ): Promise<void> {
     const { repo, runId, scenario, provider, assembler, now, promptDir } = this.deps;
 
     const tickEvents = repo.readTick(runId, branch, tick);
@@ -322,6 +339,8 @@ export class TickMachine {
 
           const { promptPath, responsePath } = writeCallBodies(
             promptDir,
+            runId,
+            branch,
             tick,
             agentId,
             req,
@@ -373,6 +392,120 @@ export class TickMachine {
           repo.appendEvents([event]);
           this.deps.onEvents([event]);
           this.agentStatuses.set(agentId, { agent: agentId, state: 'declared' });
+        }),
+      ),
+    );
+
+    const firstFailure = results.find((r): r is PromiseRejectedResult => r.status === 'rejected');
+    if (firstFailure) {
+      throw firstFailure.reason;
+    }
+  }
+
+  // --- self-narrative reflection (Task 8) -----------------------------------
+
+  /**
+   * Every `scenario.reflectEveryNTicks` ticks (default 5; the Nth, 2Nth, ... completed tick —
+   * `(tick + 1) % n === 0`), issues one extra cheap model call per agent selected this tick to
+   * rewrite their self-narrative. Idempotent on resume: a `model_calls` row already tagged
+   * `<agent>#reflect` for this tick means the attempt was already made (whether or not it
+   * produced an `agent.reflected` event), so it is not repeated.
+   */
+  private async runReflectionStep(
+    branch: BranchId,
+    tick: number,
+    allocSeq: () => number,
+  ): Promise<void> {
+    const { repo, runId, scenario, provider, reflect, now, promptDir } = this.deps;
+    const n = scenario.reflectEveryNTicks;
+    if (n <= 0 || (tick + 1) % n !== 0) {
+      return;
+    }
+
+    const tickEvents = repo.readTick(runId, branch, tick);
+    const selectedEvent = tickEvents.find((e) => e.type === 'agent.selected');
+    const selected = selectedEvent ? readAgentsPayload(selectedEvent) : [];
+    if (selected.length === 0) {
+      return;
+    }
+
+    const attempted = new Set(repo.listModelCalls(runId, branch, tick).map((r) => r.agent));
+    const toReflect = selected.filter((id) => !attempted.has(reflectAgentTag(id)));
+    if (toReflect.length === 0) {
+      return;
+    }
+
+    const concurrency = Math.max(1, Math.min(scenario.maxConcurrentAgents, toReflect.length));
+    const limit = pLimit(concurrency);
+
+    const results = await Promise.allSettled(
+      toReflect.map((agentId) =>
+        limit(async () => {
+          const tag = reflectAgentTag(agentId);
+          const req = reflect(agentId, tick);
+          const start = now();
+          let resp: ModelResponse | undefined;
+          let callError: string | null = null;
+          try {
+            resp = await provider.complete(req);
+          } catch (err) {
+            callError = err instanceof Error ? err.message : String(err);
+          }
+          const latencyMs = Math.max(0, Math.round(now() - start));
+
+          const { promptPath, responsePath } = writeCallBodies(
+            promptDir,
+            runId,
+            branch,
+            tick,
+            tag,
+            req,
+            resp ?? null,
+            callError,
+          );
+          repo.recordModelCall({
+            runId,
+            branchId: branch,
+            tick,
+            agent: tag,
+            model: req.model,
+            inputTokens: resp?.usage.inputTokens ?? 0,
+            outputTokens: resp?.usage.outputTokens ?? 0,
+            latencyMs,
+            promptPath,
+            responsePath,
+            status: callError ? 'error' : 'ok',
+            error: callError,
+          });
+
+          if (callError !== null) {
+            throw new Error(callError);
+          }
+
+          // Fallback (no scripted reflection, or the model had nothing new to say): keep the
+          // prior narrative by emitting NO event, rather than re-emitting it verbatim (documented
+          // choice, Task 8 brief) — `assemble()`'s self-narrative render already falls back to
+          // the latest prior `agent.reflected` event when none exists for this tick.
+          const narrative = (resp?.text ?? '').trim();
+          if (narrative.length === 0) {
+            return;
+          }
+
+          const event: SimEvent = {
+            runId,
+            branchId: branch,
+            tick,
+            seq: allocSeq(),
+            type: 'agent.reflected',
+            actor: agentId,
+            target: null,
+            location: null,
+            visibility: { kind: 'private', agents: [agentId] },
+            payload: { narrative },
+            intervention: false,
+          };
+          repo.appendEvents([event]);
+          this.deps.onEvents([event]);
         }),
       ),
     );
@@ -442,19 +575,38 @@ export class TickMachine {
   }
 }
 
+/** Renders a `ModelRequest` as plain, human-readable text (Spec §A7's console debugging
+ * artifact — a raw text file, not a JSON dump of the request object). */
+function formatPromptText(req: ModelRequest): string {
+  const userMessages = req.messages
+    .filter((m) => m.role === 'user')
+    .map((m) => m.content)
+    .join('\n\n');
+  return `=== SYSTEM ===\n${req.system}\n\n=== USER ===\n${userMessages}\n`;
+}
+
+/**
+ * Writes one model call's prompt/response bodies to `promptDir/<runId>/<branch>/<tick>/
+ * <agentTag>.prompt.txt` / `.response.json`, retrievable per (agent, tick) (Spec §A7, console
+ * §B3.4). `agentTag` is the plain agent id for a normal think-step call, or
+ * `reflectAgentTag(agentId)` (`<agent>#reflect`) for a self-narrative rewrite call, so the two
+ * never collide within the same tick.
+ */
 function writeCallBodies(
   promptDir: string,
+  runId: RunId,
+  branch: BranchId,
   tick: number,
-  agent: AgentId,
+  agentTag: AgentId,
   req: ModelRequest,
   resp: ModelResponse | null,
   error: string | null,
 ): { promptPath: string; responsePath: string } {
-  mkdirSync(promptDir, { recursive: true });
-  const id = randomUUID();
-  const promptPath = join(promptDir, `${tick}-${agent}-${id}.prompt.json`);
-  const responsePath = join(promptDir, `${tick}-${agent}-${id}.response.json`);
-  writeFileSync(promptPath, JSON.stringify(req, null, 2));
+  const dir = join(promptDir, runId, branch, String(tick));
+  mkdirSync(dir, { recursive: true });
+  const promptPath = join(dir, `${agentTag}.prompt.txt`);
+  const responsePath = join(dir, `${agentTag}.response.json`);
+  writeFileSync(promptPath, formatPromptText(req));
   writeFileSync(responsePath, JSON.stringify(resp ?? { error }, null, 2));
   return { promptPath, responsePath };
 }

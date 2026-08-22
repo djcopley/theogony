@@ -62,6 +62,8 @@ export const ScenarioSchema = z
     tokenCeiling: z.number().nullable(),
     /** attention budget, Spec §A3.1 */
     agentsPerTick: z.number(),
+    /** self-narrative rewrite cadence, in ticks (Task 8); default 5 */
+    reflectEveryNTicks: z.number().default(5),
   })
   .strict();
 
