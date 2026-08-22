@@ -1,5 +1,10 @@
 import type { Scenario } from '../config.js';
-import { ToolForgedPayloadSchema } from '../events.js';
+import {
+  ToolForgedPayloadSchema,
+  TriggerExpiredPayloadSchema,
+  TriggerFiredPayloadSchema,
+  TriggerSetPayloadSchema,
+} from '../events.js';
 import type { SimEvent } from '../events.js';
 import type { AgentId, LocationId } from '../ids.js';
 import type { AgentState, LocationState, OathState, TriggerState, WorldState } from '../state.js';
@@ -172,23 +177,15 @@ export function foldWorld(state: WorldState, ev: SimEvent): WorldState {
       return next;
     }
 
+    // Task 13: same defensive-parse treatment as `tool.forged` above — an old/foreign log's
+    // `trigger.set` must not crash a replay just because this fold dereferences straight into its
+    // (schema-shaped, but never previously validated here) payload.
     case 'trigger.set': {
-      const payload = ev.payload as {
-        id: string;
-        owner: string;
-        toolId: string;
-        condition: TriggerState['condition'];
-        effect: TriggerState['effect'];
-        expiresTick: number | null;
-      };
-      const trigger: TriggerState = {
-        id: payload.id,
-        owner: payload.owner,
-        toolId: payload.toolId,
-        condition: payload.condition,
-        effect: payload.effect,
-        expiresTick: payload.expiresTick,
-      };
+      const parsed = TriggerSetPayloadSchema.safeParse(ev.payload);
+      if (!parsed.success) {
+        return next;
+      }
+      const trigger: TriggerState = { ...parsed.data };
       next.activeTriggers = sortById([
         ...next.activeTriggers.filter((t) => t.id !== trigger.id),
         trigger,
@@ -196,7 +193,20 @@ export function foldWorld(state: WorldState, ev: SimEvent): WorldState {
       return next;
     }
 
+    // Marker-only: `trigger.fired` carries no state to fold (the effect it fired is emitted as
+    // its own separate events, folded by their own cases above) — validated here purely so a
+    // malformed payload is a documented no-op rather than an unvalidated assumption some future
+    // change to this case could silently rely on.
+    case 'trigger.fired': {
+      void TriggerFiredPayloadSchema.safeParse(ev.payload);
+      return next;
+    }
+
     case 'trigger.expired': {
+      const parsed = TriggerExpiredPayloadSchema.safeParse(ev.payload);
+      if (!parsed.success) {
+        return next;
+      }
       const triggerId = ev.target;
       next.activeTriggers = next.activeTriggers.filter((t) => t.id !== triggerId);
       return next;

@@ -12,6 +12,7 @@ import type {
 } from '@theogony/core';
 import { projectBeliefs, projectWorld, visibleTo } from '@theogony/core';
 import { z } from 'zod';
+import { projectForgedTools } from '../forge/runtime.js';
 import type { Repository } from '../persistence/index.js';
 import {
   metaLine,
@@ -156,8 +157,12 @@ export function createAssembler(deps: CreateAssemblerDeps): Assembler {
 
   // Populated by assemble() for the exact ctx object it returns, read by toRequest() — keyed by
   // object identity (not by agent) so a stale or foreign ctx can never silently pick up another
-  // call's grant snapshot (see the Assembler.toRequest doc above).
-  const contextMeta = new WeakMap<AssembledContext, { agent: AgentId; grantedToolIds: ToolId[] }>();
+  // call's grant snapshot (see the Assembler.toRequest doc above). Stores the resolved `Tool[]`
+  // themselves (not just ids): a forged tool's materialized `Tool` is tick-dependent (its spec
+  // comes from the log up to `tick`), and `toRequest` has no `tick` of its own to re-derive it
+  // from — capturing the live objects here is what lets `toRequest` build the SAME toolDefs
+  // `assemble()` saw, forged tools included, without re-querying the repo.
+  const contextMeta = new WeakMap<AssembledContext, { agent: AgentId; grantedTools: Tool[] }>();
 
   function assemble(agent: AgentId, tick: number): AssembledContext {
     const allEvents = repo.readBranch(runId, branch(), tick);
@@ -185,7 +190,15 @@ export function createAssembler(deps: CreateAssemblerDeps): Assembler {
     const inbox = inboxFor(visible, agent);
     const agentState = world.agents[agent];
     const power = agentState?.power ?? 0;
-    const grantedTools = sortedTools.filter((t) => agentState?.tools.includes(t.id));
+    // Task 13: static ∪ forged tools projected from the log up to this tick — a forged tool
+    // granted via `tool.forged` (folded into `agentState.tools`, same as any static grant) must
+    // actually surface here, or a live model is never told the tool exists even though the
+    // resolver would accept a call to it. Scoped to the VOLATILE layer only: `computeSystem`
+    // above still renders only `sortedTools` (the static registry), so `system` stays
+    // byte-identical across ticks for a given agent regardless of what gets forged — the
+    // brief's cache-stability requirement for the stable prefix.
+    const effectiveTools = sortByIdAsc([...projectForgedTools(allEvents, tools).values()]);
+    const grantedTools = effectiveTools.filter((t) => agentState?.tools.includes(t.id));
 
     let history: string[] = [];
     for (let t = 0; t < tick; t++) {
@@ -200,10 +213,7 @@ export function createAssembler(deps: CreateAssemblerDeps): Assembler {
     }
 
     const ctx: AssembledContext = { system: computeSystem(agent), derived, volatile };
-    contextMeta.set(ctx, {
-      agent,
-      grantedToolIds: grantedTools.map((t) => t.id),
-    });
+    contextMeta.set(ctx, { agent, grantedTools });
     return ctx;
   }
 
@@ -223,14 +233,11 @@ export function createAssembler(deps: CreateAssemblerDeps): Assembler {
     }
 
     const persona = personaByAgent.get(agent);
-    const toolDefs = meta.grantedToolIds
-      .map((id) => tools.get(id))
-      .filter((t): t is Tool => t !== undefined)
-      .map((t) => ({
-        name: t.id,
-        description: t.description,
-        inputSchema: z.toJSONSchema(t.argsSchema) as Record<string, unknown>,
-      }));
+    const toolDefs = meta.grantedTools.map((t) => ({
+      name: t.id,
+      description: t.description,
+      inputSchema: z.toJSONSchema(t.argsSchema) as Record<string, unknown>,
+    }));
     return {
       system: ctx.system,
       messages: [{ role: 'user', content: `${ctx.derived}\n\n${ctx.volatile}` }],

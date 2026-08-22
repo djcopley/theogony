@@ -302,6 +302,42 @@ describe('checkTriggers', () => {
       expect.objectContaining({ type: 'trigger.expired', target: 'trigger.3' }),
     ]);
   });
+
+  it('worst case: effect events are capped at 16 total (shared across every firing trigger), ' +
+    'but trigger.fired/trigger.expired markers are exempt from that cap', () => {
+    // Three triggers, each firing a 10-effect composite — 30 effect events uncapped, but only 16
+    // may land; the 6 marker events (fired+expired per trigger) sit outside that budget, so the
+    // call emits more than 16 events total (proving markers are genuinely exempt, not just
+    // squeezed under the same ceiling).
+    const bigComposite = {
+      kind: 'composite' as const,
+      effects: Array.from({ length: 10 }, () => ({
+        kind: 'powerDelta' as const,
+        target: 'poseidon',
+        delta: -1,
+      })),
+    };
+    const state = world({
+      agents: { poseidon: agent({ id: 'poseidon', power: 100 }) },
+      activeTriggers: ['a', 'b', 'c'].map((id) => ({
+        id: `trigger.${id}`,
+        owner: 'zeus',
+        toolId: 'forged.0.test-bolt',
+        condition: { kind: 'always' as const },
+        effect: bigComposite,
+        expiresTick: null,
+      })),
+    });
+
+    const events = checkTriggers(state, rng);
+    const effectEvents = events.filter((e) => e.type === 'power.changed');
+    const markerEvents = events.filter(
+      (e) => e.type === 'trigger.fired' || e.type === 'trigger.expired',
+    );
+    expect(effectEvents).toHaveLength(16);
+    expect(markerEvents).toHaveLength(6); // 3 triggers x (fired + expired)
+    expect(events.length).toBeGreaterThan(16); // markers pushed the total past the effect cap
+  });
 });
 
 // ---------------------------------------------------------------------------

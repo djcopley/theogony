@@ -139,10 +139,21 @@ export function materializeForgedTool(
  * of `expiresInTicks`). A trigger that hasn't fired but has passed its `expiresTick` simply
  * expires (no fire). Pure: never mutates `state`; the caller folds the returned events before
  * calling again. Sorted by trigger id for deterministic emission order.
+ *
+ * `MAX_EMITTED_EVENTS` bounds *effect* events only, shared across every trigger firing in this
+ * one call (so N triggers firing in the same tick can't each independently emit 16 — the budget
+ * is global to the call, not per-trigger). `trigger.fired`/`trigger.expired` are bookkeeping
+ * markers, not effects — Spec §A5.4's 16-emitted-event cap is about the *composed effect's*
+ * event volume (the same rule `materializeForgedTool.resolve` enforces), not about how many
+ * triggers happen to be active. Exempting markers keeps that rule meaningful regardless of how
+ * many triggers fire in one tick: a marker is one fixed-shape event per trigger, never nested,
+ * never attacker-composable the way `composite` effects are — the actual unbounded-growth risk
+ * `MAX_EMITTED_EVENTS` guards against.
  */
 export function checkTriggers(state: WorldState, _rng: RNG): NewEvent[] {
   const events: NewEvent[] = [];
   const sorted = [...state.activeTriggers].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  let effectEventsEmitted = 0;
 
   for (const trigger of sorted) {
     if (evaluateCondition(state, trigger.condition)) {
@@ -155,15 +166,15 @@ export function checkTriggers(state: WorldState, _rng: RNG): NewEvent[] {
         payload: { id: trigger.id },
         intervention: false,
       });
-      events.push(
-        ...interpretEffect(
-          state,
-          trigger.owner,
-          trigger.owner,
-          trigger.effect,
-          MAX_EMITTED_EVENTS - events.length,
-        ),
+      const effectEvents = interpretEffect(
+        state,
+        trigger.owner,
+        trigger.owner,
+        trigger.effect,
+        MAX_EMITTED_EVENTS - effectEventsEmitted,
       );
+      events.push(...effectEvents);
+      effectEventsEmitted += effectEvents.length;
       events.push({
         type: 'trigger.expired',
         actor: null,

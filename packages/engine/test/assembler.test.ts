@@ -37,6 +37,32 @@ function ev(
   };
 }
 
+/** A real `tool.forged` event granting `spec.id` to `actor`, matching the Task 13 payload shape. */
+function forgedToolEvent(
+  runId: string,
+  overrides: { tick: number; seq: number; actor: string },
+): SimEvent {
+  return ev(runId, {
+    type: 'tool.forged',
+    tick: overrides.tick,
+    seq: overrides.seq,
+    actor: overrides.actor,
+    payload: {
+      agent: overrides.actor,
+      spec: {
+        id: 'forged.0.thunderclap',
+        name: 'Thunderclap',
+        description: 'A model-authored forged tool for testing discoverability.',
+        myth: 'Forged in a test.',
+        primitives: [],
+        baseCost: 3,
+        glyphSeed: 'discoverability-seed',
+      },
+    },
+    visibility: { kind: 'hidden' },
+  });
+}
+
 describe('createAssembler', () => {
   let repo: Repository;
   let scenario: Scenario;
@@ -126,6 +152,71 @@ describe('createAssembler', () => {
 
     expect(after.system).toBe(before.system);
     expect(after.system.length).toBeGreaterThan(0);
+  });
+
+  it('a forged tool granted to an agent surfaces in their next-tick volatile and toolDefs ' +
+    '(Task 13 fix round 2: discoverability)', () => {
+    const tools = loadTools();
+    const assembler = createAssembler({
+      scenario,
+      tools,
+      repo,
+      runId: scenario.id,
+      branch: () => BRANCH,
+    });
+
+    repo.appendEvents([forgedToolEvent(scenario.id, { tick: 0, seq: 0, actor: 'zeus' })]);
+
+    const ctx = assembler.assemble('zeus', 1);
+    expect(ctx.volatile).toContain('forged.0.thunderclap');
+    expect(ctx.volatile).toContain('A model-authored forged tool for testing discoverability.');
+
+    const req = assembler.toRequest(ctx, 'zeus');
+    const forgedDef = req.toolDefs.find((d) => d.name === 'forged.0.thunderclap');
+    expect(forgedDef).toBeDefined();
+    expect(forgedDef?.description).toBe(
+      'A model-authored forged tool for testing discoverability.',
+    );
+    expect(forgedDef?.inputSchema).toBeTypeOf('object');
+  });
+
+  it("a forge does not disturb `system`'s byte-stability across ticks (cache stability preserved)", () => {
+    const tools = loadTools();
+    const assembler = createAssembler({
+      scenario,
+      tools,
+      repo,
+      runId: scenario.id,
+      branch: () => BRANCH,
+    });
+
+    const before = assembler.assemble('zeus', 0);
+    repo.appendEvents([forgedToolEvent(scenario.id, { tick: 0, seq: 0, actor: 'zeus' })]);
+    const after = assembler.assemble('zeus', 1);
+
+    // The forged tool DID surface in volatile (see the previous test)...
+    expect(after.volatile).toContain('forged.0.thunderclap');
+    // ...but `system` — the cacheable, tick-invariant prefix — is untouched.
+    expect(after.system).toBe(before.system);
+  });
+
+  it('a non-owner agent does not see a tool forged by someone else', () => {
+    const tools = loadTools();
+    const assembler = createAssembler({
+      scenario,
+      tools,
+      repo,
+      runId: scenario.id,
+      branch: () => BRANCH,
+    });
+
+    repo.appendEvents([forgedToolEvent(scenario.id, { tick: 0, seq: 0, actor: 'zeus' })]);
+
+    const ctx = assembler.assemble('poseidon', 1);
+    expect(ctx.volatile).not.toContain('forged.0.thunderclap');
+
+    const req = assembler.toRequest(ctx, 'poseidon');
+    expect(req.toolDefs.some((d) => d.name === 'forged.0.thunderclap')).toBe(false);
   });
 
   it('produces distinct `system` strings for different agents (persona-specific)', () => {

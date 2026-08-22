@@ -205,6 +205,30 @@ describe('projectWorld', () => {
     expect(after.tick).toBe(1);
   });
 
+  it('trigger.set: a malformed payload is skipped (state unchanged), not thrown', () => {
+    const s = scenario();
+    const before = projectWorld(s, []);
+    // Missing `effect` (added alongside `condition` in Task 13's fix round 1 — see TriggerState's
+    // doc comment, core/state.ts) — an old/malformed trigger.set must not crash a replay.
+    const malformed = baseEvent({
+      tick: 1,
+      seq: 0,
+      type: 'trigger.set',
+      actor: 'zeus',
+      payload: {
+        id: 'trigger.1',
+        owner: 'zeus',
+        toolId: 'forged.0.test-bolt',
+        condition: { kind: 'always' },
+        expiresTick: null,
+      },
+    });
+    expect(() => foldWorld(before, malformed)).not.toThrow();
+    const after = foldWorld(before, malformed);
+    expect(after.activeTriggers).toEqual(before.activeTriggers);
+    expect(after.tick).toBe(1);
+  });
+
   it('does not mutate its input state', () => {
     const s = scenario();
     const initial = projectWorld(s, []);
