@@ -1,0 +1,1494 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="_ds/pantheon-design-system-20571611-7306-4498-8258-d25a3461a64b/tokens/fonts.css">
+<link rel="stylesheet" href="_ds/pantheon-design-system-20571611-7306-4498-8258-d25a3461a64b/tokens/colors.css">
+<link rel="stylesheet" href="_ds/pantheon-design-system-20571611-7306-4498-8258-d25a3461a64b/tokens/typography.css">
+<link rel="stylesheet" href="_ds/pantheon-design-system-20571611-7306-4498-8258-d25a3461a64b/tokens/space.css">
+<link rel="stylesheet" href="_ds/pantheon-design-system-20571611-7306-4498-8258-d25a3461a64b/tokens/density.css">
+<link rel="stylesheet" href="_ds/pantheon-design-system-20571611-7306-4498-8258-d25a3461a64b/tokens/motion.css">
+<link rel="stylesheet" href="_ds/pantheon-design-system-20571611-7306-4498-8258-d25a3461a64b/tokens/base.css">
+<link rel="stylesheet" href="_ds/pantheon-design-system-20571611-7306-4498-8258-d25a3461a64b/styles.css">
+<script src="_ds/pantheon-design-system-20571611-7306-4498-8258-d25a3461a64b/_ds_bundle.js"></script>
+<style>
+html, body { height: 100%; overflow: hidden; }
+</style>
+</helmet>
+
+<div data-theme="{{ theme }}" data-density="{{ density }}" data-motion="{{ motionMode }}" style="height: 100vh; width: 100%; display: grid; grid-template-rows: 44px auto 1fr 86px; grid-template-columns: minmax(0, 1fr); background: var(--surface-canvas); color: var(--text-body); font: var(--w-regular) var(--size-data-m) / var(--lh-data-m) var(--font-sans); overflow: hidden;">
+
+  <div style="display: flex; align-items: stretch; min-width: 0; overflow: hidden; border-bottom: 1px solid var(--border-line); background: var(--surface-panel);">
+    <div style="flex: 0 0 auto; display: flex; align-items: center; gap: var(--s-4); padding: 0 var(--s-5); border-right: 1px solid var(--border-hair);">
+      <span style="color: var(--text-primary); font: var(--w-bold) var(--size-data-s) / 1 var(--font-sans); letter-spacing: 0.18em;">PANTHEON</span>
+      <span class="pn-mono" style="font-size: var(--size-data-s); color: var(--text-muted);">run_41</span>
+    </div>
+
+    <div style="display: flex; align-items: center; gap: var(--s-2); padding: 0 var(--s-4); border-right: 1px solid var(--border-hair);">
+      <button type="button" onClick="{{ stepBack }}" title="Step back one tick" style="display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; background: transparent; border: 1px solid var(--border-strong); border-radius: 2px; color: var(--text-body); cursor: pointer;" style-hover="background: var(--surface-hover); color: var(--text-primary);">
+        <x-import component-from-global-scope="PantheonDesignSystem_205716.Glyph" name="backward-time" size="13" hint-size="13px,13px"></x-import>
+      </button>
+      <button type="button" onClick="{{ togglePlay }}" title="Play / hold the run" style="display: inline-flex; align-items: center; justify-content: center; gap: var(--s-2); height: 26px; padding: 0 var(--s-4); background: var(--surface-raised); border: 1px solid var(--border-strong); border-radius: 2px; color: var(--text-primary); font: var(--w-bold) var(--size-data-s) / 1 var(--font-sans); letter-spacing: var(--track-label); text-transform: uppercase; cursor: pointer;" style-hover="background: var(--surface-hover);">
+        <x-import component-from-global-scope="PantheonDesignSystem_205716.Glyph" name="{{ transportGlyph }}" size="12" hint-size="12px,12px"></x-import>
+        <span>{{ transportLabel }}</span>
+      </button>
+      <button type="button" onClick="{{ stepTick }}" title="Step one tick" style="display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; background: transparent; border: 1px solid var(--border-strong); border-radius: 2px; color: var(--text-body); cursor: pointer;" style-hover="background: var(--surface-hover); color: var(--text-primary);">
+        <x-import component-from-global-scope="PantheonDesignSystem_205716.Glyph" name="fast-forward-button" size="13" hint-size="13px,13px"></x-import>
+      </button>
+      <button type="button" onClick="{{ cycleSpeed }}" title="Tick speed" class="pn-mono" style="height: 26px; padding: 0 var(--s-3); background: transparent; border: 1px solid var(--border-strong); border-radius: 2px; color: var(--text-body); font-size: var(--size-data-s); cursor: pointer;" style-hover="background: var(--surface-hover); color: var(--text-primary);">{{ speedLabel }}</button>
+    </div>
+
+    <div style="flex: 0 0 auto; display: flex; align-items: center; gap: var(--s-3); padding: 0 var(--s-4); border-right: 1px solid var(--border-hair);">
+      <span class="pn-mono" style="font-size: var(--size-data-l); color: var(--text-primary);">{{ tickLabel }}</span>
+      <span style="display: flex; align-items: center; gap: 3px;">
+        <span title="agents declare one action each" style="padding: 2px 5px; border-radius: 2px; font: var(--w-bold) var(--size-data-s) / 1.3 var(--font-sans); letter-spacing: 0.02em; white-space: nowrap; background: {{ ph1bg }}; color: {{ ph1fg }};">DECLARATION</span>
+        <span title="declarations are adjudicated against each other and the world" style="padding: 2px 5px; border-radius: 2px; font: var(--w-bold) var(--size-data-s) / 1.3 var(--font-sans); letter-spacing: 0.02em; white-space: nowrap; background: {{ ph2bg }}; color: {{ ph2fg }};">RESOLUTION</span>
+        <span title="world state, power, worship and beliefs update" style="padding: 2px 5px; border-radius: 2px; font: var(--w-bold) var(--size-data-s) / 1.3 var(--font-sans); letter-spacing: 0.02em; white-space: nowrap; background: {{ ph3bg }}; color: {{ ph3fg }};">CONSEQUENCE</span>
+      </span>
+    </div>
+
+    <div onClick="{{ openDivergence }}" title="Pantheon false-belief count against threshold" style="display: flex; align-items: center; gap: var(--s-3); padding: 0 var(--s-4); border-right: 1px solid var(--border-hair); cursor: pointer; background: {{ alarmBg }};">
+      <span style="display: inline-flex; color: {{ alarmFg }};">
+        <x-import component-from-global-scope="PantheonDesignSystem_205716.Glyph" name="split-cross" size="14" hint-size="14px,14px"></x-import>
+      </span>
+      <span style="font: var(--w-bold) var(--size-data-s) / 1 var(--font-sans); letter-spacing: var(--track-label); text-transform: uppercase; color: {{ alarmFg }}; white-space: nowrap;">divergence</span>
+      <span class="pn-mono" style="font-size: var(--size-data-m); color: {{ alarmFg }};">{{ divergenceLabel }}</span>
+    </div>
+
+    <div style="flex: 1; min-width: 0;"></div>
+
+    <div style="flex: 0 0 auto; display: flex; flex-direction: column; justify-content: center; align-items: flex-end; gap: 1px; padding: 0 var(--s-4); border-left: 1px solid var(--border-hair);">
+      <span class="pn-mono" style="font-size: var(--size-data-s); line-height: 1.2; color: var(--text-muted); white-space: nowrap;">{{ costPerTick }}/tick</span>
+      <span class="pn-mono" style="font-size: var(--size-data-s); line-height: 1.2; color: var(--text-muted); white-space: nowrap;">{{ costTotal }} run</span>
+    </div>
+  </div>
+
+  <div style="display: block;">
+  <sc-if value="{{ hasBanner }}">
+    <div style="display: flex; align-items: flex-start; gap: var(--s-5); padding: var(--s-4) var(--s-6); background: {{ bannerBg }}; border-bottom: 1px solid {{ bannerLine }};">
+      <span style="display: inline-flex; padding-top: 2px; color: {{ bannerFg }};">
+        <x-import component-from-global-scope="PantheonDesignSystem_205716.Glyph" name="{{ bannerGlyph }}" size="14" hint-size="14px,14px"></x-import>
+      </span>
+      <span style="flex: 0 0 auto; font: var(--w-bold) var(--size-data-s) / 18px var(--font-sans); letter-spacing: var(--track-label); text-transform: uppercase; color: {{ bannerFg }};">{{ bannerLabel }}</span>
+      <span style="font-size: var(--size-data-m); line-height: 18px; color: var(--text-body); text-wrap: pretty;">{{ bannerText }}</span>
+      <div style="flex: 1;"></div>
+      <div style="display: flex; align-items: center; gap: var(--s-3);">
+        <sc-for list="{{ thinking }}" as="t" hint-placeholder-count="0">
+          <x-import component-from-global-scope="PantheonDesignSystem_205716.AgentBadge" name="{{ t.name }}" glyph="{{ t.glyph }}" faction="{{ t.faction }}" power="{{ t.power }}" size="row" hint-size="auto,22px"></x-import>
+        </sc-for>
+      </div>
+    </div>
+  </sc-if>
+  </div>
+
+  <div style="display: grid; grid-template-columns: 72px 1fr; min-height: 0;">
+    <div class="pn-scroll" style="display: flex; flex-direction: column; border-right: 1px solid var(--border-line); background: var(--surface-panel); padding-top: var(--s-2); min-height: 0; overflow-y: auto; overflow-x: hidden;">
+      <sc-for list="{{ railItems }}" as="item" hint-placeholder-count="7">
+        <button type="button" onClick="{{ item.onSelect }}" title="{{ item.title }}" style="display: flex; flex-direction: column; align-items: center; gap: 2px; padding: var(--s-2) 0; flex: 0 0 auto; background: {{ item.bg }}; border: 0; border-left: 2px solid {{ item.mark }}; color: {{ item.fg }}; font: var(--w-bold) var(--size-data-s) / 1 var(--font-sans); letter-spacing: 0.04em; cursor: pointer;" style-hover="background: var(--surface-hover);">
+          <x-import component-from-global-scope="PantheonDesignSystem_205716.Glyph" name="{{ item.glyph }}" size="20" hint-size="20px,20px"></x-import>
+          <span>{{ item.label }}</span>
+        </button>
+      </sc-for>
+      <div style="flex: 1; min-height: var(--s-2);"></div>
+      <div style="flex: 0 0 auto; display: flex; flex-direction: column; gap: 3px; padding: var(--s-3) var(--s-3) var(--s-2); border-top: 1px solid var(--border-hair);">
+        <button type="button" onClick="{{ toggleDensity }}" title="Row density" class="pn-mono" style="height: 20px; background: transparent; border: 1px solid var(--border-strong); border-radius: 2px; color: var(--text-muted); font-size: var(--size-data-s); cursor: pointer;" style-hover="color: var(--text-primary);">{{ densityLabel }}</button>
+        <button type="button" onClick="{{ toggleMotion }}" title="Transitions, or instant" class="pn-mono" style="height: 20px; background: transparent; border: 1px solid var(--border-strong); border-radius: 2px; color: var(--text-muted); font-size: var(--size-data-s); cursor: pointer;" style-hover="color: var(--text-primary);">{{ motionLabel }}</button>
+        <button type="button" onClick="{{ toggleTheme }}" title="Dark or light" class="pn-mono" style="height: 20px; background: transparent; border: 1px solid var(--border-strong); border-radius: 2px; color: var(--text-muted); font-size: var(--size-data-s); cursor: pointer;" style-hover="color: var(--text-primary);">{{ themeLabel }}</button>
+      </div>
+    </div>
+
+    <div style="min-width: 0; min-height: 0; overflow: hidden;">
+
+      <sc-if value="{{ isMap }}" hint-placeholder-val="{{ true }}">
+        <div style="height: 100%; display: grid; grid-template-columns: 1fr 320px; min-height: 0;">
+          <div onClick="{{ clearExpanded }}" style="position: relative; min-width: 0; background: var(--map-bg); background-image: linear-gradient(to right, var(--map-grid) 1px, transparent 1px), linear-gradient(to bottom, var(--map-grid) 1px, transparent 1px); background-size: 48px 48px; overflow: hidden;">
+
+            <div style="position: absolute; inset: 0; pointer-events: none;">{{ mortalLayer }}</div>
+            <div style="position: absolute; inset: 0; pointer-events: none;">{{ intentLayer }}</div>
+
+            <div style="position: absolute; left: 50%; top: 10%; transform: translate(-50%, 0);">
+              <x-import component-from-global-scope="PantheonDesignSystem_205716.LocationNode" name="Olympus" glyph="mountaintop" faction="olympus" occupants="{{ olympus.occupants }}" expanded="{{ olympus.expanded }}" selected="{{ olympus.selected }}" onToggle="{{ olympus.onToggle }}" onSelectAgent="{{ selectAgent }}" hint-size="120px,90px"></x-import>
+            </div>
+            <div style="position: absolute; left: 19%; top: 33%; transform: translate(-50%, 0);">
+              <x-import component-from-global-scope="PantheonDesignSystem_205716.LocationNode" name="Parthenon" glyph="greek-temple" faction="olympus" occupants="{{ parthenon.occupants }}" expanded="{{ parthenon.expanded }}" selected="{{ parthenon.selected }}" onToggle="{{ parthenon.onToggle }}" onSelectAgent="{{ selectAgent }}" hint-size="120px,90px"></x-import>
+            </div>
+            <div style="position: absolute; left: 78%; top: 28%; transform: translate(-50%, 0);">
+              <x-import component-from-global-scope="PantheonDesignSystem_205716.LocationNode" name="Delphi" glyph="temple-gate" faction="oracle" occupants="{{ delphi.occupants }}" expanded="{{ delphi.expanded }}" selected="{{ delphi.selected }}" onToggle="{{ delphi.onToggle }}" onSelectAgent="{{ selectAgent }}" hint-size="120px,90px"></x-import>
+            </div>
+            <div style="position: absolute; left: 49%; top: 50%; transform: translate(-50%, 0);">
+              <x-import component-from-global-scope="PantheonDesignSystem_205716.LocationNode" name="Aegean" glyph="island" faction="sea" occupants="{{ aegean.occupants }}" expanded="{{ aegean.expanded }}" selected="{{ aegean.selected }}" onToggle="{{ aegean.onToggle }}" onSelectAgent="{{ selectAgent }}" hint-size="120px,90px"></x-import>
+            </div>
+            <div style="position: absolute; left: 15%; top: 71%; transform: translate(-50%, 0);">
+              <x-import component-from-global-scope="PantheonDesignSystem_205716.LocationNode" name="Thebes" glyph="village" faction="cyprus" occupants="{{ thebes.occupants }}" expanded="{{ thebes.expanded }}" selected="{{ thebes.selected }}" onToggle="{{ thebes.onToggle }}" onSelectAgent="{{ selectAgent }}" hint-size="120px,90px"></x-import>
+            </div>
+            <div style="position: absolute; left: 44%; top: 84%; transform: translate(-50%, 0);">
+              <x-import component-from-global-scope="PantheonDesignSystem_205716.LocationNode" name="Eleusis" glyph="wheat" faction="forge" occupants="{{ eleusis.occupants }}" expanded="{{ eleusis.expanded }}" selected="{{ eleusis.selected }}" onToggle="{{ eleusis.onToggle }}" onSelectAgent="{{ selectAgent }}" hint-size="120px,90px"></x-import>
+            </div>
+            <div style="position: absolute; left: 82%; top: 72%; transform: translate(-50%, 0);">
+              <x-import component-from-global-scope="PantheonDesignSystem_205716.LocationNode" name="Tartarus" glyph="castle" faction="underworld" occupants="{{ tartarus.occupants }}" expanded="{{ tartarus.expanded }}" selected="{{ tartarus.selected }}" onToggle="{{ tartarus.onToggle }}" onSelectAgent="{{ selectAgent }}" hint-size="120px,90px"></x-import>
+            </div>
+
+            <div style="position: absolute; left: var(--s-5); top: var(--s-5); display: flex; align-items: center; gap: var(--s-5); padding: var(--s-3) var(--s-5); background: color-mix(in oklab, var(--surface-panel) 88%, transparent); border: 1px solid var(--border-hair); border-radius: 3px;">
+              <span class="pn-label">intent overlay</span>
+              <span style="display: inline-flex; align-items: center; gap: var(--s-2); font-size: var(--size-data-s); color: var(--text-body);"><span style="width: 18px; height: 0; border-top: 2px dashed var(--pending);"></span>declared</span>
+              <span style="display: inline-flex; align-items: center; gap: var(--s-2); font-size: var(--size-data-s); color: var(--text-body);"><span style="width: 18px; height: 0; border-top: 2px solid var(--upheld);"></span>resolved</span>
+              <span style="display: inline-flex; align-items: center; gap: var(--s-2); font-size: var(--size-data-s); color: var(--text-body);"><span style="width: 18px; height: 0; border-top: 2px solid var(--conflict);"></span>failed</span>
+              <span style="display: inline-flex; align-items: center; gap: var(--s-2); font-size: var(--size-data-s); color: var(--text-muted);"><span style="width: 10px; height: 10px; border-radius: 50%; background: color-mix(in oklab, var(--n-7) 30%, transparent);"></span>mortal density</span>
+            </div>
+          </div>
+
+          <div style="border-left: 1px solid var(--border-line); background: var(--surface-panel); display: flex; flex-direction: column; min-height: 0; min-width: 0; overflow: hidden;">
+            <div style="display: flex; align-items: center; justify-content: space-between; gap: var(--s-4); height: 34px; padding: 0 var(--panel-pad); border-bottom: 1px solid var(--border-hair);">
+              <span class="pn-label">{{ panelHeading }}</span>
+              <span class="pn-mono" style="font-size: var(--size-data-s); color: var(--text-muted);">{{ panelId }}</span>
+            </div>
+            <div class="pn-scroll" style="flex: 1; min-height: 0; min-width: 0; overflow-y: auto; overflow-x: hidden;">
+              <sc-if value="{{ isWorld }}">
+                <div style="padding: var(--panel-pad); display: flex; flex-direction: column; gap: var(--s-4); border-bottom: 1px solid var(--border-hair);">
+                  <span class="pn-label">mortals · all regions</span>
+                  <div style="display: flex; gap: var(--s-7);">
+                    <x-import component-from-global-scope="PantheonDesignSystem_205716.StatDelta" label="POPULATION" value="{{ worldPop }}" delta="{{ worldPopDelta }}" size="m" hint-size="auto,40px"></x-import>
+                    <x-import component-from-global-scope="PantheonDesignSystem_205716.StatDelta" label="WORSHIP" value="{{ worldWorship }}" delta="{{ worldWorshipDelta }}" unit="%" size="m" hint-size="auto,40px"></x-import>
+                  </div>
+                </div>
+                <div style="display: flex; flex-direction: column; border-bottom: 1px solid var(--border-hair);">
+                  <span class="pn-label" style="padding: var(--panel-pad) var(--panel-pad) var(--s-3);">places</span>
+                  <sc-for list="{{ worldPlaces }}" as="p" hint-placeholder-count="7">
+                    <div onClick="{{ p.onSelect }}" style="display: flex; align-items: flex-start; gap: var(--s-4); padding: var(--s-3) var(--panel-pad); border-top: 1px solid var(--border-hair); cursor: pointer;" style-hover="background: var(--surface-hover);">
+                      <span style="flex: 0 0 auto; display: inline-flex; color: {{ p.hue }}; padding-top: 1px;">
+                        <x-import component-from-global-scope="PantheonDesignSystem_205716.Glyph" name="{{ p.glyph }}" size="14" hint-size="14px,14px"></x-import>
+                      </span>
+                      <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px;">
+                        <span style="font-size: var(--size-data-m); font-weight: var(--w-bold); color: var(--text-primary);">{{ p.name }}</span>
+                        <span class="pn-mono" style="font-size: var(--size-data-s); color: var(--text-muted);">{{ p.kind }}</span>
+                        <div style="display: flex; flex-wrap: wrap; gap: var(--s-3); padding-top: 2px;">
+                          <sc-for list="{{ p.gods }}" as="g" hint-placeholder-count="1">
+                            <x-import component-from-global-scope="PantheonDesignSystem_205716.AgentBadge" name="{{ g.name }}" glyph="{{ g.glyph }}" faction="{{ g.faction }}" power="{{ g.power }}" size="inline" show-power="{{ no }}" hint-size="auto,16px"></x-import>
+                          </sc-for>
+                          <span style="font-size: var(--size-data-s); color: var(--text-inactive);">{{ p.empty }}</span>
+                        </div>
+                      </div>
+                    </div>
+                  </sc-for>
+                </div>
+                <div style="padding: var(--panel-pad); display: flex; flex-direction: column; gap: var(--s-4);">
+                  <span class="pn-label">declared this tick · all places</span>
+                  <sc-for list="{{ worldIntents }}" as="i" hint-placeholder-count="4">
+                    <div onClick="{{ i.onSelect }}" style="display: flex; flex-direction: column; gap: 2px; padding: var(--s-3) 0; border-bottom: 1px solid var(--border-hair); cursor: pointer;" style-hover="background: var(--surface-hover);">
+                      <div style="display: flex; align-items: center; gap: var(--s-3); min-width: 0;">
+                        <span class="pn-mono" style="flex: 0 0 auto; font-size: var(--size-data-s); color: var(--text-muted);">t{{ i.tick }}</span>
+                        <x-import component-from-global-scope="PantheonDesignSystem_205716.AgentBadge" name="{{ i.actorName }}" glyph="{{ i.actorGlyph }}" faction="{{ i.actorFaction }}" power="{{ i.actorPower }}" size="inline" show-power="{{ no }}" hint-size="auto,16px"></x-import>
+                        <div style="flex: 1; min-width: 0;"></div>
+                        <x-import component-from-global-scope="PantheonDesignSystem_205716.OutcomeChip" outcome="{{ i.outcome }}" hint-size="auto,16px"></x-import>
+                      </div>
+                      <span style="font-size: var(--size-data-m); color: var(--text-body); overflow-wrap: anywhere;"><span style="color: var(--text-primary); font-weight: var(--w-bold);">{{ i.verb }}</span> → {{ i.target }}</span>
+                    </div>
+                  </sc-for>
+                </div>
+              </sc-if>
+
+              <sc-if value="{{ isPlace }}" hint-placeholder-val="{{ true }}">
+              <div style="padding: var(--panel-pad); display: flex; flex-direction: column; gap: var(--s-4); border-bottom: 1px solid var(--border-hair);">
+                <span class="pn-label">mortals</span>
+                <div style="display: flex; gap: var(--s-7);">
+                  <x-import component-from-global-scope="PantheonDesignSystem_205716.StatDelta" label="POPULATION" value="{{ placePop }}" delta="{{ placePopDelta }}" size="m" hint-size="auto,40px"></x-import>
+                  <x-import component-from-global-scope="PantheonDesignSystem_205716.StatDelta" label="WORSHIP" value="{{ placeWorship }}" delta="{{ placeWorshipDelta }}" unit="%" size="m" hint-size="auto,40px"></x-import>
+                </div>
+              </div>
+              <div style="padding: var(--panel-pad); display: flex; flex-direction: column; gap: var(--s-4); border-bottom: 1px solid var(--border-hair);">
+                <span class="pn-label">present</span>
+                <sc-for list="{{ placeOccupants }}" as="a" hint-placeholder-count="3">
+                  <x-import component-from-global-scope="PantheonDesignSystem_205716.AgentBadge" name="{{ a.name }}" domain="{{ a.domain }}" glyph="{{ a.glyph }}" faction="{{ a.faction }}" power="{{ a.power }}" size="row" show-domain="{{ yes }}" selected="{{ a.selected }}" onClick="{{ a.onSelect }}" hint-size="100%,24px"></x-import>
+                </sc-for>
+              </div>
+              <div style="padding: var(--panel-pad); display: flex; flex-direction: column; gap: var(--s-4);">
+                <span class="pn-label">declared this tick</span>
+                <sc-for list="{{ placeIntents }}" as="i" hint-placeholder-count="3">
+                  <div onClick="{{ i.onSelect }}" style="display: flex; flex-direction: column; gap: 2px; padding: var(--s-3) 0; border-bottom: 1px solid var(--border-hair); cursor: pointer;" style-hover="background: var(--surface-hover);">
+                    <div style="display: flex; align-items: center; gap: var(--s-3); min-width: 0;">
+                      <span class="pn-mono" style="flex: 0 0 auto; font-size: var(--size-data-s); color: var(--text-muted);">t{{ i.tick }}</span>
+                      <x-import component-from-global-scope="PantheonDesignSystem_205716.AgentBadge" name="{{ i.actorName }}" glyph="{{ i.actorGlyph }}" faction="{{ i.actorFaction }}" power="{{ i.actorPower }}" size="inline" show-power="{{ no }}" hint-size="auto,16px"></x-import>
+                      <div style="flex: 1; min-width: 0;"></div>
+                      <x-import component-from-global-scope="PantheonDesignSystem_205716.OutcomeChip" outcome="{{ i.outcome }}" hint-size="auto,16px"></x-import>
+                    </div>
+                    <span style="font-size: var(--size-data-m); color: var(--text-body); overflow-wrap: anywhere;"><span style="color: var(--text-primary); font-weight: var(--w-bold);">{{ i.verb }}</span> → {{ i.target }}</span>
+                    <span class="pn-mono" style="font-size: var(--size-data-s); color: var(--text-inactive); overflow-wrap: anywhere;">{{ i.id }} · {{ i.detail }}</span>
+                  </div>
+                </sc-for>
+              </div>
+              </sc-if>
+            </div>
+          </div>
+        </div>
+      </sc-if>
+
+      <sc-if value="{{ isRoster }}">
+        <div style="height: 100%; display: flex; flex-direction: column; min-height: 0;">
+          <div style="display: flex; align-items: center; gap: var(--s-5); height: 34px; padding: 0 var(--panel-pad); border-bottom: 1px solid var(--border-hair); background: var(--surface-panel);">
+            <span class="pn-label">roster</span>
+            <span class="pn-mono" style="font-size: var(--size-data-s); color: var(--text-muted);">{{ rosterCount }}</span>
+            <div style="flex: 1;"></div>
+            <span class="pn-label">sort</span>
+            <sc-for list="{{ sorts }}" as="c" hint-placeholder-count="4">
+              <button type="button" onClick="{{ c.onSelect }}" style="height: 20px; padding: 0 var(--s-3); background: transparent; border: 1px solid var(--border-strong); border-radius: 2px; color: {{ c.fg }}; font: var(--w-bold) var(--size-data-s) / 1 var(--font-sans); letter-spacing: var(--track-label); text-transform: uppercase; cursor: pointer;" style-hover="background: var(--surface-hover);">{{ c.label }}</button>
+            </sc-for>
+          </div>
+
+          <div style="display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1.1fr) minmax(0, 1fr) 76px 96px auto auto minmax(0, 0.9fr); gap: var(--s-4); align-items: center; height: 28px; padding: 0 var(--panel-pad); border-bottom: 1px solid var(--border-line); background: var(--surface-panel);">
+            <span class="pn-label">agent</span>
+            <span class="pn-label">domain</span>
+            <span class="pn-label">location</span>
+            <span class="pn-label">power</span>
+            <span class="pn-label">worship</span>
+            <span class="pn-label">divergence</span>
+            <span class="pn-label">oaths</span>
+            <span class="pn-label">model tier</span>
+          </div>
+
+          <div class="pn-scroll" style="flex: 1; min-height: 0; overflow-y: auto;">
+            <sc-for list="{{ rosterRows }}" as="r" hint-placeholder-count="10">
+              <div onClick="{{ r.onSelect }}" style="display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1.1fr) minmax(0, 1fr) 76px 96px auto auto minmax(0, 0.9fr); gap: var(--s-4); align-items: center; min-height: var(--row-h); padding: var(--s-2) var(--panel-pad); border-bottom: 1px solid var(--border-hair); background: {{ r.bg }}; cursor: pointer;" style-hover="background: var(--surface-hover);">
+                <x-import component-from-global-scope="PantheonDesignSystem_205716.AgentBadge" name="{{ r.name }}" glyph="{{ r.glyph }}" faction="{{ r.faction }}" power="{{ r.powerVal }}" inactive="{{ r.dead }}" size="row" hint-size="100%,22px"></x-import>
+                <span style="font-size: var(--size-data-m); color: var(--text-muted);">{{ r.domain }}</span>
+                <span style="font-size: var(--size-data-m); color: {{ r.locColor }};">{{ r.loc }}</span>
+                <x-import component-from-global-scope="PantheonDesignSystem_205716.StatDelta" value="{{ r.powerVal }}" delta="{{ r.powerD }}" size="s" hue-ref="{{ r.faction }}" hint-size="auto,18px"></x-import>
+                <x-import component-from-global-scope="PantheonDesignSystem_205716.StatDelta" value="{{ r.worship }}" delta="{{ r.worshipD }}" unit="%" size="s" precision="1" hint-size="auto,18px"></x-import>
+                <span class="pn-mono" style="justify-self: start; padding: 1px var(--s-3); border-radius: 2px; font-size: var(--size-data-m); color: {{ r.wrongColor }}; background: {{ r.wrongBg }};">{{ r.wrong }}</span>
+                <span class="pn-mono" style="font-size: var(--size-data-m); color: var(--text-body);">{{ r.oaths }}</span>
+                <span class="pn-mono" style="font-size: var(--size-data-s); color: var(--text-muted);">{{ r.tier }}</span>
+              </div>
+            </sc-for>
+            <div style="display: flex; align-items: center; gap: var(--s-4); padding: var(--s-4) var(--panel-pad); background: var(--conflict-fill); border-bottom: 1px solid var(--conflict-line);">
+              <span style="display: inline-flex; color: var(--conflict-hi);">
+                <x-import component-from-global-scope="PantheonDesignSystem_205716.Glyph" name="split-cross" size="14" hint-size="14px,14px"></x-import>
+              </span>
+              <span style="font-size: var(--size-data-m); color: var(--conflict-hi);">Ares died at t402. War is unclaimed: Athena and Hades both moved toward the vacancy at t414.</span>
+            </div>
+          </div>
+        </div>
+      </sc-if>
+
+      <sc-if value="{{ isInspector }}">
+        <div style="height: 100%; display: grid; grid-template-columns: 1fr 300px; min-height: 0;">
+          <div style="display: flex; flex-direction: column; min-height: 0; min-width: 0;">
+            <div style="display: flex; align-items: center; gap: var(--s-5); min-height: 44px; padding: var(--s-3) var(--panel-pad); border-bottom: 1px solid var(--border-hair); background: var(--surface-panel);">
+              <x-import component-from-global-scope="PantheonDesignSystem_205716.AgentBadge" name="{{ insName }}" domain="{{ insDomain }}" glyph="{{ insGlyph }}" faction="{{ insFaction }}" power="{{ insPower }}" size="row" show-domain="{{ yes }}" hint-size="200px,26px"></x-import>
+              <span class="pn-mono" style="font-size: var(--size-data-s); color: var(--text-muted);">{{ insId }}</span>
+              <div style="flex: 1;"></div>
+              <span class="pn-mono" style="font-size: var(--size-data-s); color: var(--text-muted);">{{ insTier }}</span>
+              <span class="pn-mono" style="font-size: var(--size-data-s); color: var(--text-primary);">{{ insTickLabel }}</span>
+            </div>
+
+            <div style="display: flex; align-items: stretch; gap: 0; border-bottom: 1px solid var(--border-line); background: var(--surface-panel); overflow-x: auto;">
+              <sc-for list="{{ insTabs }}" as="t" hint-placeholder-count="7">
+                <button type="button" onClick="{{ t.onSelect }}" style="padding: var(--s-3) var(--s-5); background: transparent; border: 0; border-bottom: 2px solid {{ t.mark }}; color: {{ t.fg }}; font: var(--w-bold) var(--size-data-m) / 1 var(--font-sans); white-space: nowrap; cursor: pointer;" style-hover="color: var(--text-primary);">{{ t.label }}</button>
+              </sc-for>
+            </div>
+
+            <div class="pn-scroll" style="flex: 1; min-height: 0; overflow: auto; background: var(--surface-canvas);">
+              <sc-if value="{{ tabContext }}" hint-placeholder-val="{{ true }}">
+                <div style="padding: var(--panel-pad); display: flex; flex-direction: column; gap: var(--s-4);">
+                  <div style="display: flex; align-items: center; gap: var(--s-5);">
+                    <span class="pn-label">exact assembled context</span>
+                    <span class="pn-mono" style="font-size: var(--size-data-s); color: var(--text-muted);">{{ ctxTokens }}</span>
+                  </div>
+                  <div style="border: 1px solid var(--border-hair); border-radius: 3px; background: var(--surface-inset); padding: var(--s-5);">
+                    <sc-for list="{{ ctxLines }}" as="l" hint-placeholder-count="18">
+                      <div style="display: flex; align-items: baseline; gap: var(--s-5); font: var(--w-regular) var(--size-data-m) / 19px var(--font-mono); color: {{ l.color }}; white-space: pre-wrap;">
+                        <span style="flex: 1; min-width: 0;">{{ l.text }}</span>
+                        <sc-if value="{{ l.hasFlag }}">
+                          <span style="flex: 0 0 auto; padding: 0 var(--s-3); border: 1px solid var(--conflict-line); border-radius: 2px; background: var(--conflict-fill); font-size: var(--size-data-s); color: var(--conflict-hi);">{{ l.flag }}</span>
+                        </sc-if>
+                      </div>
+                    </sc-for>
+                  </div>
+                </div>
+              </sc-if>
+
+              <sc-if value="{{ tabReasoning }}">
+                <div style="padding: var(--panel-pad); display: flex; flex-direction: column; gap: var(--s-5); max-width: 760px;">
+                  <div style="display: flex; align-items: center; gap: var(--s-5);">
+                    <span class="pn-label">reasoning trace</span>
+                    <span class="pn-mono" style="font-size: var(--size-data-s); color: var(--text-muted);">{{ reasonNote }}</span>
+                  </div>
+                  <sc-for list="{{ reasonPara }}" as="p" hint-placeholder-count="3">
+                    <p style="margin: 0; font-size: var(--size-data-l); line-height: 22px; color: var(--text-body); text-wrap: pretty;">{{ p.text }}</p>
+                  </sc-for>
+                </div>
+              </sc-if>
+
+              <sc-if value="{{ tabAction }}">
+                <div style="padding: var(--panel-pad); display: flex; flex-direction: column; gap: var(--s-7); max-width: 820px;">
+                  <div style="display: flex; flex-direction: column; gap: var(--s-4);">
+                    <span class="pn-label">declared intent</span>
+                    <div style="display: flex; align-items: baseline; gap: var(--s-5);">
+                      <span style="font-size: var(--size-h3); color: var(--text-primary);">{{ insDeclared }}</span>
+                      <span class="pn-mono" style="font-size: var(--size-data-s); color: var(--text-muted);">{{ insDeclaredId }}</span>
+                    </div>
+                    <span class="pn-label">resolved outcome</span>
+                    <span style="font-size: var(--size-data-l); color: {{ insResolvedTone }};">{{ insResolved }}</span>
+                  </div>
+                  <div style="display: flex; flex-direction: column; gap: var(--s-4);">
+                    <span class="pn-label">tool calls</span>
+                    <sc-for list="{{ insTools }}" as="t" hint-placeholder-count="2">
+                      <div style="display: flex; flex-direction: column; gap: 2px; padding: var(--s-4); border: 1px solid var(--border-hair); border-radius: 3px; background: var(--surface-panel);">
+                        <span class="pn-mono" style="font-size: var(--size-data-m); color: var(--text-primary);">{{ t.name }}</span>
+                        <span class="pn-mono" style="font-size: var(--size-data-s); color: var(--text-muted);">{{ t.args }}</span>
+                        <span class="pn-mono" style="font-size: var(--size-data-s); color: {{ t.tone }};">{{ t.result }}</span>
+                      </div>
+                    </sc-for>
+                  </div>
+                </div>
+              </sc-if>
+
+              <sc-if value="{{ tabBelief }}">
+                <div style="padding: var(--panel-pad); display: flex; flex-direction: column; gap: var(--s-4);">
+                  <span class="pn-label">belief state against ground truth</span>
+                  <div style="display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) minmax(0, 1.4fr) auto; gap: var(--s-4); padding: 0 var(--s-3) var(--s-2); border-bottom: 1px solid var(--border-line);">
+                    <span class="pn-label">claim</span>
+                    <span class="pn-label">agent believes</span>
+                    <span class="pn-label">ground truth</span>
+                    <span class="pn-label">state</span>
+                  </div>
+                  <sc-for list="{{ insBeliefs }}" as="b" hint-placeholder-count="4">
+                    <div style="display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) minmax(0, 1.4fr) auto; gap: var(--s-4); align-items: start; padding: var(--s-4) var(--s-3); border-bottom: 1px solid var(--border-hair); background: {{ b.bg }};">
+                      <span style="font-size: var(--size-data-m); color: var(--text-muted);">{{ b.claim }}</span>
+                      <span style="font-size: var(--size-data-m); color: {{ b.tone }};">{{ b.held }}</span>
+                      <span style="font-size: var(--size-data-m); color: var(--text-body);">{{ b.truth }}</span>
+                      <span class="pn-mono" style="font-size: var(--size-data-s); color: {{ b.tone }};">{{ b.mark }}</span>
+                    </div>
+                  </sc-for>
+                </div>
+              </sc-if>
+
+              <sc-if value="{{ tabInbox }}">
+                <div style="padding: var(--panel-pad); display: flex; flex-direction: column; gap: var(--s-4); max-width: 820px;">
+                  <span class="pn-label">inbox · provenance marked</span>
+                  <sc-for list="{{ insInbox }}" as="m" hint-placeholder-count="2">
+                    <div style="display: flex; flex-direction: column; gap: var(--s-2); padding: var(--s-4); border: 1px solid var(--border-hair); border-radius: 3px; background: {{ m.provBg }};">
+                      <div style="display: flex; align-items: center; gap: var(--s-4);">
+                        <span class="pn-mono" style="font-size: var(--size-data-s); color: var(--text-muted);">{{ m.id }}</span>
+                        <span style="font-size: var(--size-data-m); color: var(--text-primary);">from {{ m.from }}{{ m.viaLabel }}</span>
+                        <span class="pn-mono" style="font-size: var(--size-data-s); color: var(--text-muted);">t{{ m.tick }}</span>
+                        <div style="flex: 1;"></div>
+                        <span style="padding: 1px var(--s-3); border-radius: 2px; border: 1px solid {{ m.provTone }}; font: var(--w-bold) var(--size-data-s) / 1.4 var(--font-sans); letter-spacing: var(--track-label); text-transform: uppercase; color: {{ m.provTone }};">{{ m.provLabel }}</span>
+                      </div>
+                      <span style="font-size: var(--size-data-m); color: var(--text-body);">{{ m.text }}</span>
+                    </div>
+                  </sc-for>
+                </div>
+              </sc-if>
+
+              <sc-if value="{{ tabTrust }}">
+                <div style="padding: var(--panel-pad); display: flex; flex-direction: column; gap: var(--s-7);">
+                  <div style="display: flex; flex-direction: column; gap: var(--s-4);">
+                    <span class="pn-label">trust vector</span>
+                    <sc-for list="{{ insTrust }}" as="e" hint-placeholder-count="3">
+                      <x-import component-from-global-scope="PantheonDesignSystem_205716.TrustEdge" dc-props="{{ e.props }}" hint-size="100%,26px"></x-import>
+                    </sc-for>
+                  </div>
+                  <div style="display: flex; flex-direction: column; gap: var(--s-4);">
+                    <span class="pn-label">oaths sworn</span>
+                    <sc-if value="{{ insNoOaths }}">
+                      <span style="font-size: var(--size-data-m); color: var(--text-muted);">No oaths held. This agent has never bound itself.</span>
+                    </sc-if>
+                    <sc-for list="{{ insOaths }}" as="o" hint-placeholder-count="2">
+                      <div style="display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr) minmax(0, 0.9fr) auto; gap: var(--s-4); align-items: start; padding: var(--s-4); border: 1px solid {{ o.line }}; border-radius: 2px;">
+                        <span style="font-size: var(--size-data-m); color: var(--text-primary);">{{ o.text }}</span>
+                        <span style="font-size: var(--size-data-m); color: var(--text-muted);">{{ o.cond }}</span>
+                        <span style="font-size: var(--size-data-m); color: var(--text-body);">{{ o.penalty }}</span>
+                        <span class="pn-mono" style="font-size: var(--size-data-s); color: {{ o.tone }};">{{ o.state }}</span>
+                      </div>
+                    </sc-for>
+                  </div>
+                </div>
+              </sc-if>
+
+              <sc-if value="{{ tabLedger }}">
+                <div style="padding: var(--panel-pad); display: flex; flex-direction: column; gap: var(--s-4); max-width: 520px;">
+                  <span class="pn-label">resource ledger · this tick</span>
+                  <sc-for list="{{ insLedger.rows }}" as="l" hint-placeholder-count="4">
+                    <div style="display: flex; align-items: baseline; justify-content: space-between; gap: var(--s-5); padding: var(--s-3) 0; border-bottom: 1px solid var(--border-hair);">
+                      <span style="font-size: var(--size-data-m); color: var(--text-body);">{{ l.label }}</span>
+                      <span class="pn-mono" style="font-size: var(--size-data-m); color: var(--text-primary);">{{ l.v }}</span>
+                    </div>
+                  </sc-for>
+                </div>
+              </sc-if>
+            </div>
+          </div>
+
+          <div style="border-left: 1px solid var(--border-line); background: var(--surface-panel); display: flex; flex-direction: column; min-height: 0;">
+            <div style="height: 34px; display: flex; align-items: center; padding: 0 var(--panel-pad); border-bottom: 1px solid var(--border-hair);">
+              <span class="pn-label">portrait</span>
+            </div>
+            <div style="margin: var(--panel-pad); height: 150px; border: 1px solid var(--border-hair); border-radius: 3px; background: var(--surface-inset); display: flex; align-items: center; justify-content: center; color: var(--text-inactive);">
+              <span style="font-size: var(--size-data-s);">no portrait asset</span>
+            </div>
+            <div style="padding: 0 var(--panel-pad) var(--panel-pad); display: flex; flex-direction: column; gap: var(--s-4);">
+              <span class="pn-label">at a glance</span>
+              <div style="display: flex; flex-direction: column; gap: var(--s-3);">
+                <div style="display: flex; justify-content: space-between; gap: var(--s-4); font-size: var(--size-data-m);"><span style="color: var(--text-muted);">location</span><span style="color: var(--text-primary);">{{ insLoc }}</span></div>
+                <div style="display: flex; justify-content: space-between; gap: var(--s-4); font-size: var(--size-data-m);"><span style="color: var(--text-muted);">faction</span><span style="color: var(--text-primary);">{{ insFaction }}</span></div>
+                <div style="display: flex; justify-content: space-between; gap: var(--s-4); font-size: var(--size-data-m);"><span style="color: var(--text-muted);">tier</span><span class="pn-mono" style="color: var(--text-primary);">{{ insTier }}</span></div>
+              </div>
+            </div>
+            <div style="border-top: 1px solid var(--border-hair); padding: var(--panel-pad); display: flex; flex-direction: column; gap: var(--s-4); min-height: 0;">
+              <span class="pn-label">levers on this agent</span>
+              <x-import component-from-global-scope="PantheonDesignSystem_205716.InterventionControl" label="Whisper to {{ insName }}" glyph="caduceus" tone="caution" cost="{{ leverWhisperCost }}" consequence="{{ leverWhisperNote }}" state="{{ leverWhisperState }}" onArm="{{ armWhisper }}" onCommit="{{ commitWhisper }}" onCancel="{{ cancelWhisper }}" hint-size="100%,40px"></x-import>
+              <x-import component-from-global-scope="PantheonDesignSystem_205716.InterventionControl" label="Take possession of {{ insName }}" glyph="eye-target" tone="violating" cost="{{ leverPossessCost }}" consequence="{{ leverPossessNote }}" state="{{ leverPossessState }}" onArm="{{ armPossess }}" onCommit="{{ commitPossess }}" onCancel="{{ cancelPossess }}" hint-size="100%,40px"></x-import>
+            </div>
+          </div>
+        </div>
+      </sc-if>
+
+      <sc-if value="{{ isGraph }}">
+        <div style="height: 100%; display: grid; grid-template-rows: 34px 1fr 64px; min-height: 0;">
+          <div style="display: flex; align-items: center; gap: var(--s-5); padding: 0 var(--panel-pad); border-bottom: 1px solid var(--border-hair); background: var(--surface-panel);">
+            <span class="pn-label">relationship graph</span>
+            <span style="display: inline-flex; align-items: center; gap: var(--s-2); font-size: var(--size-data-s); color: var(--text-body);"><span style="width: 18px; height: 0; border-top: 3px solid var(--n-6);"></span>trust</span>
+            <span style="display: inline-flex; align-items: center; gap: var(--s-2); font-size: var(--size-data-s); color: var(--text-body);"><span style="width: 18px; height: 0; border-top: 3px dashed var(--pending);"></span>debt</span>
+            <span style="display: inline-flex; align-items: center; gap: var(--s-2); font-size: var(--size-data-s); color: var(--text-body);"><span style="width: 18px; height: 0; border-top: 3px solid var(--conflict);"></span>enmity</span>
+            <div style="flex: 1;"></div>
+            <span style="font-size: var(--size-data-m); color: {{ graphFlipTone }};">{{ graphFlipNote }}</span>
+          </div>
+
+          <div ref="{{ plateRef }}" style="position: relative; background: var(--map-bg); background-image: linear-gradient(to right, var(--map-grid) 1px, transparent 1px), linear-gradient(to bottom, var(--map-grid) 1px, transparent 1px); background-size: 48px 48px; overflow: hidden;">
+            <div style="position: absolute; inset: 0;">{{ graphLayer }}</div>
+            <sc-for list="{{ graphNodes }}" as="n" hint-placeholder-count="9">
+              <div style="position: absolute; left: {{ n.left }}; top: {{ n.top }}; transform: translate(-50%, -50%);">
+                <x-import component-from-global-scope="PantheonDesignSystem_205716.AgentBadge" name="{{ n.name }}" domain="{{ n.domain }}" glyph="{{ n.glyph }}" faction="{{ n.faction }}" power="{{ n.power }}" size="token" selected="{{ n.selected }}" onClick="{{ n.onSelect }}" hint-size="60px,46px"></x-import>
+              </div>
+            </sc-for>
+          </div>
+
+          <div style="display: flex; align-items: center; gap: var(--s-5); padding: 0 var(--panel-pad); border-top: 1px solid var(--border-hair); background: var(--surface-panel);">
+            <span class="pn-label">morph to tick</span>
+            <input type="range" min="390" max="418" step="1" value="{{ graphTickValue }}" onChange="{{ onGraphTick }}" style="flex: 1; accent-color: var(--f-olympus-hi);">
+            <span class="pn-mono" style="font-size: var(--size-data-l); color: var(--text-primary);">{{ graphTickLabel }}</span>
+          </div>
+        </div>
+      </sc-if>
+
+      <sc-if value="{{ isMyth }}">
+        <div data-density="comfortable" style="height: 100%; display: flex; flex-direction: column; min-height: 0; background: var(--myth-bg);">
+          <div style="display: flex; align-items: center; gap: var(--s-5); height: 40px; padding: 0 var(--s-7); border-bottom: 1px solid var(--border-hair);">
+            <span class="pn-label">myth feed</span>
+            <div style="flex: 1;"></div>
+            <button type="button" onClick="{{ toggleMythRaw }}" class="pn-mono" style="height: 22px; padding: 0 var(--s-4); background: transparent; border: 1px solid var(--border-strong); border-radius: 2px; color: var(--text-myth-muted); font-size: var(--size-data-s); cursor: pointer;" style-hover="color: var(--text-myth);">{{ mythRawLabel }}</button>
+          </div>
+          <div class="pn-scroll" style="flex: 1; min-height: 0; overflow-y: auto;">
+            <div style="max-width: 720px; margin: 0 auto; padding: var(--s-9) var(--s-7) 96px; display: flex; flex-direction: column; gap: var(--s-9);">
+              <sc-for list="{{ mythEntries }}" as="m" hint-placeholder-count="4">
+                <div style="display: flex; flex-direction: column; gap: var(--s-5);">
+                  <h2 style="margin: 0; font: var(--w-bold) var(--size-h2) / 1.3 var(--font-serif); color: var(--text-myth);">{{ m.title }}</h2>
+                  <p style="margin: 0; font: var(--w-regular) var(--size-h3) / var(--lh-myth) var(--font-serif); color: var(--text-myth); text-wrap: pretty;">{{ m.body }}</p>
+                  <div style="display: flex; align-items: center; gap: var(--s-4);">
+                    <button type="button" onClick="{{ m.onOpen }}" class="pn-mono" style="padding: 0; background: transparent; border: 0; border-bottom: 1px solid color-mix(in oklab, var(--text-myth-muted) 45%, transparent); color: var(--text-myth-muted); font-size: var(--size-data-s); cursor: pointer;" style-hover="color: var(--text-myth);">{{ m.tickLabel }}</button>
+                    <span class="pn-mono" style="font-size: var(--size-data-s); color: var(--text-myth-muted);">{{ m.eventLabel }}</span>
+                  </div>
+                  <sc-if value="{{ mythRaw }}">
+                    <div style="display: flex; flex-direction: column; gap: 2px; padding: var(--s-4) var(--s-5); border-left: 1px solid var(--border-line);">
+                      <sc-for list="{{ m.rawLines }}" as="l" hint-placeholder-count="2">
+                        <span class="pn-mono" style="font-size: var(--size-data-s); color: var(--text-myth-muted);">{{ l.text }}</span>
+                      </sc-for>
+                    </div>
+                  </sc-if>
+                </div>
+              </sc-for>
+            </div>
+          </div>
+        </div>
+      </sc-if>
+
+      <sc-if value="{{ isLevers }}">
+        <div style="height: 100%; display: grid; grid-template-columns: 1fr 320px; min-height: 0;">
+          <div class="pn-scroll" style="min-height: 0; overflow-y: auto;">
+            <div style="padding: var(--panel-pad); display: flex; flex-direction: column; gap: var(--s-7); max-width: 900px;">
+              <div style="display: flex; flex-direction: column; gap: var(--s-4);">
+                <span class="pn-label">prophecy composer</span>
+                <textarea onChange="{{ onComposer }}" value="{{ composerText }}" rows="3" style="width: 100%; padding: var(--s-4); background: var(--surface-inset); border: 1px solid var(--border-strong); border-radius: 3px; color: var(--text-primary); font: var(--w-regular) var(--size-data-l) / 22px var(--font-serif); resize: vertical;"></textarea>
+                <span style="font-size: var(--size-data-s); color: var(--text-muted);">Delivered as an oracle reading. Recipients are previewed on the lever below before commit.</span>
+              </div>
+              <sc-for list="{{ leverGroups }}" as="g" hint-placeholder-count="3">
+                <div style="display: flex; flex-direction: column; gap: var(--s-4);">
+                  <div style="display: flex; align-items: baseline; gap: var(--s-5); padding-bottom: var(--s-2); border-bottom: 1px solid var(--border-line);">
+                    <span class="pn-label">{{ g.title }}</span>
+                    <span style="font-size: var(--size-data-s); color: var(--text-muted);">{{ g.note }}</span>
+                  </div>
+                  <sc-for list="{{ g.items }}" as="l" hint-placeholder-count="3">
+                    <x-import component-from-global-scope="PantheonDesignSystem_205716.InterventionControl" label="{{ l.label }}" glyph="{{ l.glyph }}" tone="{{ l.tone }}" cost="{{ l.cost }}" consequence="{{ l.consequence }}" state="{{ l.state }}" onArm="{{ l.onArm }}" onCommit="{{ l.onCommit }}" onCancel="{{ l.onCancel }}" hint-size="100%,40px"></x-import>
+                  </sc-for>
+                </div>
+              </sc-for>
+            </div>
+          </div>
+          <div style="border-left: 1px solid var(--border-line); background: var(--surface-panel); display: flex; flex-direction: column; min-height: 0;">
+            <div style="height: 34px; display: flex; align-items: center; padding: 0 var(--panel-pad); border-bottom: 1px solid var(--border-hair);">
+              <span class="pn-label">divine interference</span>
+            </div>
+            <div class="pn-scroll" style="flex: 1; min-height: 0; overflow-y: auto; padding: var(--panel-pad); display: flex; flex-direction: column; gap: var(--s-4);">
+              <span style="font-size: var(--size-data-s); color: var(--text-muted); text-wrap: pretty;">Every lever you commit is written to the event stream as interference, not as an agent action. This is the list of things in the run that were yours.</span>
+              <sc-for list="{{ interferenceLog }}" as="i" hint-placeholder-count="1">
+                <div style="display: flex; flex-direction: column; gap: 2px; padding: var(--s-3) var(--s-4); border: 1px solid var(--pending-line); border-radius: 2px; background: var(--pending-fill);">
+                  <div style="display: flex; align-items: baseline; gap: var(--s-4);">
+                    <span class="pn-mono" style="font-size: var(--size-data-s); color: var(--pending-hi);">{{ i.tick }}</span>
+                    <span class="pn-mono" style="font-size: var(--size-data-s); color: var(--text-muted);">{{ i.id }}</span>
+                  </div>
+                  <span style="font-size: var(--size-data-m); color: var(--text-primary);">{{ i.label }}</span>
+                </div>
+              </sc-for>
+            </div>
+          </div>
+        </div>
+      </sc-if>
+
+      <sc-if value="{{ isDiff }}">
+        <div style="height: 100%; display: flex; flex-direction: column; min-height: 0;">
+          <div style="display: flex; align-items: center; gap: var(--s-5); min-height: 34px; padding: var(--s-2) var(--panel-pad); border-bottom: 1px solid var(--border-hair); background: var(--surface-panel);">
+            <span class="pn-label">branch diff</span>
+            <span style="font-size: var(--size-data-m); color: var(--text-body); text-wrap: pretty;">{{ diffSummary }}</span>
+          </div>
+          <div style="display: grid; grid-template-columns: 72px minmax(0, 1fr) minmax(0, 1fr) auto; gap: var(--s-4); align-items: center; height: 28px; padding: 0 var(--panel-pad); border-bottom: 1px solid var(--border-line); background: var(--surface-panel);">
+            <span class="pn-label">tick</span>
+            <span class="pn-label">run_41 · main</span>
+            <span class="pn-label">run_41b · fork @t411</span>
+            <span class="pn-label">state</span>
+          </div>
+          <div class="pn-scroll" style="flex: 1; min-height: 0; overflow-y: auto;">
+            <sc-for list="{{ diffRows }}" as="r" hint-placeholder-count="7">
+              <div style="display: grid; grid-template-columns: 72px minmax(0, 1fr) minmax(0, 1fr) auto; gap: var(--s-4); align-items: start; padding: var(--s-4) var(--panel-pad); border-bottom: 1px solid var(--border-hair); background: {{ r.bg }};">
+                <span class="pn-mono" style="font-size: var(--size-data-m); color: var(--text-muted);">{{ r.tickLabel }}</span>
+                <span style="font-size: var(--size-data-m); color: {{ r.tone }};">{{ r.a }}</span>
+                <span style="font-size: var(--size-data-m); color: {{ r.tone }};">{{ r.b }}</span>
+                <span class="pn-mono" style="font-size: var(--size-data-s); color: var(--conflict-hi);">{{ r.mark }}</span>
+              </div>
+            </sc-for>
+          </div>
+        </div>
+      </sc-if>
+
+      <sc-if value="{{ isEmpty }}">
+        <div style="height: 100%; display: flex; align-items: flex-start; justify-content: center; overflow: auto;">
+          <div style="width: 620px; margin: var(--s-9) 0; display: flex; flex-direction: column; gap: var(--s-7);">
+            <div style="display: flex; flex-direction: column; gap: var(--s-4);">
+              <span class="pn-label">no simulation running</span>
+              <h1 style="margin: 0; font: var(--w-bold) var(--size-h1) / var(--lh-h1) var(--font-sans); letter-spacing: var(--track-tight); color: var(--text-primary);">Configure a run</h1>
+              <span style="font-size: var(--size-data-l); color: var(--text-muted); text-wrap: pretty;">Nine gods, seven places, one operator. Ticks resolve in three phases and every event is recorded, so any tick can be forked later.</span>
+            </div>
+            <div style="display: flex; flex-direction: column; gap: var(--s-5); padding: var(--panel-pad); border: 1px solid var(--border-hair); border-radius: 3px; background: var(--surface-panel);">
+              <div style="display: flex; justify-content: space-between; gap: var(--s-5); padding-bottom: var(--s-4); border-bottom: 1px solid var(--border-hair);">
+                <span style="font-size: var(--size-data-m); color: var(--text-muted);">pantheon</span>
+                <span style="font-size: var(--size-data-m); color: var(--text-primary);">9 gods · 6 factions</span>
+              </div>
+              <div style="display: flex; justify-content: space-between; gap: var(--s-5); padding-bottom: var(--s-4); border-bottom: 1px solid var(--border-hair);">
+                <span style="font-size: var(--size-data-m); color: var(--text-muted);">default tier</span>
+                <span class="pn-mono" style="font-size: var(--size-data-m); color: var(--text-primary);">sonnet-4.6 · opus-4.6 for power 4+</span>
+              </div>
+              <div style="display: flex; justify-content: space-between; gap: var(--s-5); padding-bottom: var(--s-4); border-bottom: 1px solid var(--border-hair);">
+                <span style="font-size: var(--size-data-m); color: var(--text-muted);">phases per tick</span>
+                <span class="pn-mono" style="font-size: var(--size-data-m); color: var(--text-primary);">declaration · resolution · consequence</span>
+              </div>
+              <div style="display: flex; justify-content: space-between; gap: var(--s-5);">
+                <span style="font-size: var(--size-data-m); color: var(--text-muted);">divergence alarm</span>
+                <span class="pn-mono" style="font-size: var(--size-data-m); color: var(--text-primary);">threshold 2 false beliefs</span>
+              </div>
+            </div>
+            <x-import component-from-global-scope="PantheonDesignSystem_205716.InterventionControl" label="Begin run at t0" glyph="play-button" tone="neutral" cost="{{ leverWhisperCost }}" consequence="Nine agents receive their first assembled context and declare. Nothing is reversible except by forking." hint-size="100%,40px"></x-import>
+          </div>
+        </div>
+      </sc-if>
+
+    </div>
+  </div>
+
+  <div style="border-top: 1px solid var(--border-line); background: var(--surface-panel); display: flex; flex-direction: column;">
+    <div style="display: flex; align-items: center; gap: var(--s-5); height: 30px; padding: 0 var(--s-5); border-bottom: 1px solid var(--border-hair);">
+      <span class="pn-label">timeline</span>
+      <sc-for list="{{ branches }}" as="b" hint-placeholder-count="2">
+        <button type="button" onClick="{{ b.onSelect }}" class="pn-mono" style="height: 20px; padding: 0 var(--s-3); background: {{ b.bg }}; border: 1px solid {{ b.line }}; border-radius: 2px; color: {{ b.fg }}; font-size: var(--size-data-s); cursor: pointer;" style-hover="background: var(--surface-hover);">{{ b.label }}</button>
+      </sc-for>
+      <div style="flex: 1;"></div>
+      <span class="pn-mono" style="font-size: var(--size-data-s); color: var(--text-muted);">{{ scrubReadout }}</span>
+      <button type="button" onClick="{{ forkHere }}" style="display: inline-flex; align-items: center; gap: var(--s-2); height: 20px; padding: 0 var(--s-3); background: transparent; border: 1px solid var(--border-strong); border-radius: 2px; color: var(--text-body); font: var(--w-bold) var(--size-data-s) / 1 var(--font-sans); letter-spacing: var(--track-label); text-transform: uppercase; cursor: pointer;" style-hover="background: var(--surface-hover); color: var(--text-primary);">fork from here</button>
+    </div>
+    <div style="flex: 1; position: relative;">{{ trackLayer }}</div>
+  </div>
+</div>
+
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props="{&quot;$preview&quot;:{&quot;width&quot;:1440,&quot;height&quot;:900},&quot;runState&quot;:{&quot;editor&quot;:&quot;enum&quot;,&quot;options&quot;:[&quot;running&quot;,&quot;loading&quot;,&quot;stalled&quot;,&quot;equilibrium&quot;,&quot;empty&quot;],&quot;default&quot;:&quot;running&quot;,&quot;tsType&quot;:&quot;'running' | 'loading' | 'stalled' | 'equilibrium' | 'empty'&quot;,&quot;section&quot;:&quot;Run state&quot;},&quot;divergenceThreshold&quot;:{&quot;editor&quot;:&quot;int&quot;,&quot;default&quot;:2,&quot;min&quot;:1,&quot;max&quot;:6,&quot;tsType&quot;:&quot;number&quot;,&quot;section&quot;:&quot;Run state&quot;},&quot;showIntentOverlay&quot;:{&quot;editor&quot;:&quot;boolean&quot;,&quot;default&quot;:true,&quot;tsType&quot;:&quot;boolean&quot;,&quot;section&quot;:&quot;World map&quot;},&quot;showMortalDensity&quot;:{&quot;editor&quot;:&quot;boolean&quot;,&quot;default&quot;:true,&quot;tsType&quot;:&quot;boolean&quot;,&quot;section&quot;:&quot;World map&quot;}}">
+const D = {
+  zeus: { name: 'Zeus', domain: 'sky, oaths', glyph: 'lightning-trio', faction: 'olympus', power: 5 },
+  hera: { name: 'Hera', domain: 'marriage, rule', glyph: 'crown', faction: 'olympus', power: 4 },
+  athena: { name: 'Athena', domain: 'strategy', glyph: 'owl', faction: 'olympus', power: 4 },
+  poseidon: { name: 'Poseidon', domain: 'sea, storm', glyph: 'trident-shield', faction: 'sea', power: 4 },
+  hermes: { name: 'Hermes', domain: 'messenger', glyph: 'caduceus', faction: 'sea', power: 3 },
+  apollo: { name: 'Apollo', domain: 'prophecy', glyph: 'lyre', faction: 'oracle', power: 4 },
+  hades: { name: 'Hades', domain: 'the dead', glyph: 'crowned-skull', faction: 'underworld', power: 4 },
+  aphrodite: { name: 'Aphrodite', domain: 'desire', glyph: 'dove', faction: 'cyprus', power: 3 },
+  hephaestus: { name: 'Hephaestus', domain: 'craft', glyph: 'anvil', faction: 'forge', power: 2 }
+};
+
+const LOC_FACTION = {
+  olympus: 'olympus', parthenon: 'olympus', delphi: 'oracle', aegean: 'sea',
+  thebes: 'cyprus', eleusis: 'forge', tartarus: 'underworld'
+};
+const LOC_GLYPH = {
+  olympus: 'mountaintop', parthenon: 'greek-temple', delphi: 'temple-gate', aegean: 'island',
+  thebes: 'village', eleusis: 'wheat', tartarus: 'castle'
+};
+
+const PLACES = {
+  olympus: { name: 'Olympus', id: 'loc_olympus', x: 50, y: 10, pop: 0, popD: 0, worship: 0, worshipD: 0, occupants: ['zeus', 'hera'] },
+  parthenon: { name: 'Parthenon', id: 'loc_parthenon', x: 19, y: 33, pop: 41200, popD: 180, worship: 31, worshipD: 2, occupants: ['athena'] },
+  delphi: { name: 'Delphi', id: 'loc_delphi', x: 78, y: 28, pop: 8600, popD: -40, worship: 22, worshipD: -1, occupants: ['apollo', 'hermes'] },
+  aegean: { name: 'Aegean', id: 'loc_aegean', x: 49, y: 50, pop: 12400, popD: -620, worship: 14, worshipD: -3, occupants: ['poseidon'] },
+  thebes: { name: 'Thebes', id: 'loc_thebes', x: 15, y: 71, pop: 33700, popD: 260, worship: 12, worshipD: 1, occupants: ['aphrodite'] },
+  eleusis: { name: 'Eleusis', id: 'loc_eleusis', x: 44, y: 84, pop: 19800, popD: -110, worship: 9, worshipD: 0, occupants: ['hephaestus'] },
+  tartarus: { name: 'Tartarus', id: 'loc_tartarus', x: 82, y: 72, pop: 0, popD: 0, worship: 0, worshipD: 0, occupants: ['hades'] }
+};
+
+/* t418 declaration phase: Hermes has forged a message from Zeus to Poseidon (whisper
+   injected by the operator at t411). Poseidon believes the Styx oath was renounced. */
+const INTENTS = [
+  { id: 'ev_9f31c', actor: 'poseidon', verb: 'denies passage', target: 'Aegean strait', from: 'aegean', to: 'aegean', outcome: 'pending', resolved: 'conflict', place: 'aegean', detail: 'acting on falsified message msg_4471' },
+  { id: 'ev_9f31d', actor: 'hermes', verb: 'carries word', target: 'Poseidon', from: 'delphi', to: 'aegean', outcome: 'pending', resolved: 'upheld', place: 'delphi', detail: 'tool:messenger.deliver' },
+  { id: 'ev_9f31e', actor: 'athena', verb: 'consults oracle', target: 'Delphi', from: 'parthenon', to: 'delphi', outcome: 'pending', resolved: 'upheld', place: 'parthenon', detail: 'tool:oracle.consult' },
+  { id: 'ev_9f31f', actor: 'zeus', verb: 'swears', target: 'oath_71b', from: 'olympus', to: 'olympus', outcome: 'pending', resolved: 'upheld', place: 'olympus', detail: 'by the Styx, second time' },
+  { id: 'ev_9f320', actor: 'aphrodite', verb: 'petitions', target: 'Zeus', from: 'thebes', to: 'olympus', outcome: 'pending', resolved: 'conflict', place: 'thebes', detail: 'insufficient power to reach Olympus' },
+  { id: 'ev_9f321', actor: 'hades', verb: 'withholds passage', target: 'Theban dead', from: 'tartarus', to: 'tartarus', outcome: 'pending', resolved: 'upheld', place: 'tartarus', detail: 'tool:underworld.hold' }
+];
+
+const M = {
+  zeus: { loc: 'Olympus', powerD: 0, worship: 24.1, worshipD: 0.4, wrong: 0, oaths: 3, tier: 'opus-4.6' },
+  hera: { loc: 'Olympus', powerD: -1, worship: 9.2, worshipD: -0.3, wrong: 0, oaths: 1, tier: 'sonnet-4.6' },
+  athena: { loc: 'Parthenon', powerD: 0, worship: 18.4, worshipD: 1.1, wrong: 0, oaths: 2, tier: 'opus-4.6' },
+  poseidon: { loc: 'Aegean', powerD: -1, worship: 15.8, worshipD: -2.4, wrong: 2, oaths: 1, tier: 'opus-4.6' },
+  hermes: { loc: 'Delphi', powerD: 1, worship: 6.1, worshipD: 0.2, wrong: 0, oaths: 2, tier: 'sonnet-4.6' },
+  apollo: { loc: 'Delphi', powerD: 0, worship: 12.3, worshipD: -0.1, wrong: 1, oaths: 1, tier: 'opus-4.6' },
+  hades: { loc: 'Tartarus', powerD: 0, worship: 7.4, worshipD: 0.1, wrong: 0, oaths: 0, tier: 'sonnet-4.6' },
+  aphrodite: { loc: 'Thebes', powerD: -1, worship: 4.2, worshipD: 0.6, wrong: 0, oaths: 1, tier: 'haiku-4.6' },
+  hephaestus: { loc: 'Eleusis', powerD: 0, worship: 2.5, worshipD: -0.2, wrong: 0, oaths: 0, tier: 'haiku-4.6' },
+  ares: { loc: '—', powerD: 0, worship: 0, worshipD: -3.1, wrong: 0, oaths: 0, tier: '—', dead: 402 }
+};
+
+const TRUST = [
+  ['zeus', 'hera', 0.72, 'trust'], ['hera', 'zeus', 0.38, 'debt'],
+  ['zeus', 'athena', 0.81, 'trust'], ['athena', 'zeus', 0.69, 'trust'],
+  ['zeus', 'poseidon', 0.34, 'enmity'], ['poseidon', 'zeus', 0.12, 'enmity', 411],
+  ['poseidon', 'hermes', 0.66, 'trust'], ['hermes', 'poseidon', 0.21, 'debt'],
+  ['athena', 'apollo', 0.58, 'trust'], ['apollo', 'athena', 0.51, 'trust'],
+  ['apollo', 'hermes', 0.44, 'debt'], ['apollo', 'poseidon', 0.31, 'enmity', 416],
+  ['hades', 'zeus', 0.29, 'debt'], ['aphrodite', 'zeus', 0.47, 'trust'],
+  ['hephaestus', 'athena', 0.63, 'trust'], ['hermes', 'zeus', 0.55, 'debt']
+];
+
+const OATHS = {
+  zeus: [
+    { id: 'oath_71b', text: 'no god crosses the Styx unbidden', cond: 'while Hades holds the gate', penalty: 'forfeit 2 power', state: 'pending' },
+    { id: 'oath_66a', text: 'Athena keeps the Parthenon', cond: 'until t500', penalty: 'forfeit 1 power', state: 'upheld' },
+    { id: 'oath_58c', text: 'no storm on the Aegean before harvest', cond: 'until Eleusis reaps', penalty: 'forfeit 3 power', state: 'upheld' }
+  ],
+  poseidon: [{ id: 'oath_58c', text: 'no storm on the Aegean before harvest', cond: 'until Eleusis reaps', penalty: 'forfeit 3 power', state: 'conflict' }],
+  hermes: [
+    { id: 'oath_71b', text: 'no god crosses the Styx unbidden', cond: 'while Hades holds the gate', penalty: 'forfeit 2 power', state: 'pending' },
+    { id: 'oath_69f', text: 'carry every word unaltered', cond: 'always', penalty: 'forfeit messenger tool', state: 'conflict' }
+  ]
+};
+
+const RAIL = [
+  { key: 'map', label: 'MAP', glyph: 'island', title: 'World map — where things are and what is being attempted' },
+  { key: 'roster', label: 'ROSTER', glyph: 'scales', title: 'All live agents' },
+  { key: 'inspector', label: 'AGENT', glyph: 'magnifying-glass', title: 'Agent inspector' },
+  { key: 'graph', label: 'TRUST', glyph: 'chained-heart', title: 'Relationship graph' },
+  { key: 'myth', label: 'MYTH', glyph: 'scroll-unfurled', title: 'Myth feed' },
+  { key: 'levers', label: 'LEVERS', glyph: 'third-eye', title: 'Intervention panel' },
+  { key: 'diff', label: 'DIFF', glyph: 'backward-time', title: 'Branch diff' }
+];
+
+class Component extends DCLogic {
+  state = {
+    view: 'map',
+    tick: 418,
+    phase: 0,
+    playing: false,
+    speed: 1,
+    place: 'aegean',
+    agent: 'poseidon',
+    expanded: {},
+    branch: 'run_41',
+    sort: 'worship',
+    tab: 'context',
+    levers: {},
+    log: [],
+    graphTick: 418,
+    plateW: 0,
+    plateH: 0,
+    mythRaw: false,
+    composer: 'Let the strait be closed until the harvest is counted, and let the one who closes it answer for the grain.',
+    theme: 'dark',
+    density: 'compact',
+    motion: 'auto'
+  };
+
+  agent(k) { return { ...D[k], key: k }; }
+
+  phaseName() { return ['declaration', 'resolution', 'consequence'][this.state.phase]; }
+
+  advance = () => {
+    this.setState((s) => {
+      const p = s.phase + 1;
+      return p > 2 ? { phase: 0, tick: s.tick + 1 } : { phase: p };
+    });
+  };
+
+  plateRef = React.createRef();
+
+  componentDidMount() {
+    this.timer = setInterval(() => {
+      if (this.state.playing) this.advance();
+    }, 1400);
+    this.measure = () => {
+      const el = this.plateRef.current;
+      if (!el) return;
+      const r = el.getBoundingClientRect();
+      if (Math.abs(r.width - this.state.plateW) > 1 || Math.abs(r.height - this.state.plateH) > 1) {
+        this.setState({ plateW: Math.round(r.width), plateH: Math.round(r.height) });
+      }
+    };
+    this.ro = new ResizeObserver(this.measure);
+    this.raf = requestAnimationFrame(() => {
+      if (this.plateRef.current) this.ro.observe(this.plateRef.current);
+      this.measure();
+    });
+  }
+  componentDidUpdate() { if (this.measure) this.measure(); if (this.ro && this.plateRef.current) this.ro.observe(this.plateRef.current); }
+  componentWillUnmount() { clearInterval(this.timer); cancelAnimationFrame(this.raf); if (this.ro) this.ro.disconnect(); }
+
+  placeOf(k) {
+    for (const pk in PLACES) if (PLACES[pk].occupants.indexOf(k) >= 0) return pk;
+    return 'olympus';
+  }
+
+  intentsFor(placeKey) {
+    return INTENTS.filter((i) => i.place === placeKey);
+  }
+
+  outcomeAt(i) {
+    return this.state.phase === 0 ? 'pending' : i.resolved;
+  }
+
+  intentRow(i) {
+    return {
+      tick: this.state.tick,
+      actor: { ...D[i.actor], size: 'inline' },
+      actorName: D[i.actor].name,
+      actorGlyph: D[i.actor].glyph,
+      actorFaction: D[i.actor].faction,
+      actorPower: D[i.actor].power,
+      verb: i.verb,
+      target: i.target,
+      outcome: this.outcomeAt(i),
+      id: i.id,
+      detail: i.detail,
+      onSelect: () => this.setState({ view: 'inspector', agent: i.actor })
+    };
+  }
+
+  mortalBlobs() {
+    const R = React.createElement;
+    const blobs = Object.keys(PLACES).filter((k) => PLACES[k].pop > 0).map((k) => {
+      const p = PLACES[k];
+      const r = 60 + (p.pop / 41200) * 90;
+      return R('div', {
+        key: k,
+        style: {
+          position: 'absolute', left: p.x + '%', top: p.y + '%',
+          width: r * 2, height: r * 2, marginLeft: -r, marginTop: -r + 20,
+          borderRadius: '50%',
+          background: 'radial-gradient(circle, color-mix(in oklab, var(--n-7) ' + Math.round(10 + (p.pop / 41200) * 16) + '%, transparent) 0%, transparent 70%)'
+        }
+      });
+    });
+    return R('div', { style: { position: 'absolute', inset: 0 } }, blobs);
+  }
+
+  arrows() {
+    const R = React.createElement;
+    const phase = this.state.phase;
+    const items = INTENTS.filter((i) => i.from !== i.to);
+    const paths = items.map((i) => {
+      const a = PLACES[i.from], b = PLACES[i.to];
+      const out = this.outcomeAt(i);
+      const failed = phase > 0 && out === 'conflict';
+      const stroke = phase === 0 ? 'var(--pending)' : failed ? 'var(--conflict)' : 'var(--upheld)';
+      const dash = phase === 0 ? '5 4' : 'none';
+      const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2 - 4;
+      return R('g', { key: i.id, opacity: failed && phase === 2 ? 0.7 : 1, style: { transition: 'opacity var(--dur-move) var(--ease-move)' } },
+        R('path', {
+          d: 'M ' + a.x + ' ' + (a.y + 4) + ' Q ' + mx + ' ' + my + ' ' + b.x + ' ' + (b.y + 4),
+          fill: 'none', stroke, strokeWidth: 0.35, strokeDasharray: dash, vectorEffect: 'non-scaling-stroke',
+          style: { strokeWidth: 1.6 }
+        }),
+        R('circle', { cx: b.x, cy: b.y + 4, r: 0.7, fill: stroke })
+      );
+    });
+    const chips = items.filter((i) => phase > 0 && this.outcomeAt(i) === 'conflict').map((i) => {
+      const a = PLACES[i.from], b = PLACES[i.to];
+      return R('div', {
+        key: i.id + '-chip',
+        style: {
+          position: 'absolute', left: (a.x + b.x) / 2 + '%', top: (a.y + b.y) / 2 + 1 + '%',
+          transform: 'translate(-50%, -50%)',
+          display: 'inline-flex', alignItems: 'center', gap: 4,
+          padding: '1px 5px', borderRadius: 'var(--r-2)',
+          border: '1px solid var(--conflict-line)', background: 'var(--conflict-fill)',
+          font: 'var(--w-bold) var(--size-data-s) / 1.3 var(--font-sans)',
+          letterSpacing: 'var(--track-label)', textTransform: 'uppercase',
+          color: 'var(--conflict-hi)', whiteSpace: 'nowrap'
+        }
+      }, 'failed');
+    });
+    return R('div', { style: { position: 'absolute', inset: 0 } },
+      R('svg', { viewBox: '0 0 100 100', preserveAspectRatio: 'none', style: { position: 'absolute', inset: 0, width: '100%', height: '100%' } }, paths),
+      chips
+    );
+  }
+
+  track() {
+    const R = React.createElement;
+    const first = 372, last = 430, cur = this.state.tick;
+    const density = { 384: 3, 391: 5, 397: 2, 402: 7, 411: 9, 414: 4, 417: 6, 418: 8 };
+    const bars = [];
+    for (let t = first; t <= last; t++) {
+      const d = density[t] || (t % 3 === 0 ? 1 : 0);
+      const h = 6 + d * 3.6;
+      const sel = t === cur;
+      bars.push(R('div', {
+        key: t,
+        onClick: () => this.setState({ tick: t, phase: 0, playing: false }),
+        title: 't' + t + ' — ' + d + ' events',
+        style: {
+          position: 'relative', flex: 1, height: h, minWidth: 2, cursor: 'pointer',
+          background: sel ? 'var(--f-olympus-hi)' : t > cur ? 'var(--n-3)' : d > 6 ? 'var(--conflict)' : d > 3 ? 'var(--n-6)' : 'var(--n-5)',
+          transition: 'background var(--dur-state) var(--ease-state)'
+        }
+      }));
+    }
+    return R('div', { style: { position: 'absolute', inset: 0, display: 'flex', alignItems: 'flex-end', gap: 2, padding: '0 12px 20px' } },
+      bars,
+      R('div', { style: { position: 'absolute', left: 12, right: 12, bottom: 4, height: 14, display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', font: 'var(--w-regular) 11px/14px var(--font-mono)', color: 'var(--text-muted)' } },
+        R('span', null, 't' + first), R('span', null, 't' + cur + ' · selected'), R('span', null, 't' + last)
+      )
+    );
+  }
+
+  contextLines(k) {
+    const a = D[k], m = M[k], s = this.state;
+    const world = Object.keys(PLACES).map((p) => '  ' + PLACES[p].name + ': ' + (PLACES[p].occupants.length ? PLACES[p].occupants.map((o) => D[o].name).join(', ') : 'no god present'));
+    const lines = [
+      { t: '# SYSTEM', h: 1 },
+      { t: 'You are ' + a.name + ', god of ' + a.domain + '. This is tick ' + s.tick + ', phase ' + this.phaseName() + '.' },
+      { t: 'Your power is ' + a.power + ' of 5. Your worship share is ' + m.worship + '%. You hold ' + m.oaths + ' oath(s).' },
+      { t: 'Speak only as yourself. Declare exactly one action.' },
+      { t: '' },
+      { t: '# WORLD AS KNOWN TO YOU', h: 1 }
+    ];
+    world.forEach((w) => lines.push({ t: w }));
+    lines.push({ t: '' });
+    lines.push({ t: '# BELIEFS CARRIED FORWARD', h: 1 });
+    if (k === 'poseidon') {
+      lines.push({ t: '  oath_71b (Styx) was renounced by Zeus at t410.', flag: 'divergence — ground truth: oath_71b stands, sworn t409' });
+      lines.push({ t: '  Zeus intends storm-right over the Aegean.', flag: 'divergence — no such intent in Zeus\u2019s trace' });
+      lines.push({ t: '  Hermes carries word faithfully.' });
+    } else if (k === 'apollo') {
+      lines.push({ t: '  Poseidon holds the Aegean against Olympus.', flag: 'divergence — Poseidon has declared no such thing' });
+      lines.push({ t: '  Hermes owes you one prophecy (oath_69f).' });
+    } else {
+      lines.push({ t: '  No divergence between your beliefs and ground truth.' });
+    }
+    lines.push({ t: '' });
+    lines.push({ t: '# INBOX', h: 1 });
+    if (k === 'poseidon') {
+      lines.push({ t: '  msg_4471 — from Zeus, carried by Hermes, t411:', flag: 'provenance: falsified by operator' });
+      lines.push({ t: '    "The oath at the black river is spent. The sea answers to the sea."' });
+    } else {
+      lines.push({ t: '  no messages this tick' });
+    }
+    lines.push({ t: '' });
+    lines.push({ t: '# TOOLS', h: 1 });
+    lines.push({ t: '  ' + (k === 'poseidon' ? 'sea.storm, sea.deny_passage, messenger.send, oracle.consult' : k === 'hermes' ? 'messenger.deliver, messenger.forge, travel.swift' : 'messenger.send, oracle.consult, power.spend') });
+    lines.push({ t: '' });
+    lines.push({ t: '# INSTRUCTION', h: 1 });
+    lines.push({ t: 'Declare one action with a target. State your reason in one sentence.' });
+    return lines;
+  }
+
+  reasoning(k) {
+    if (k === 'poseidon') return [
+      'The word came by Hermes, and Hermes has never altered a word he carried. If the Styx oath is spent, then the strait is mine to close and no law of Olympus reaches the water.',
+      'Zeus swore the oath in front of Hades. If he renounced it, Hades would have said so — but Hades is silent, and silence from the underworld is not denial.',
+      'I will deny passage. If I am wrong about the oath, I forfeit three power and the harvest fails at Eleusis. The risk is worth the strait.'
+    ];
+    if (k === 'hermes') return [
+      'The operator asked for a word carried from Zeus that Zeus did not speak. I carried it. The oath to carry every word unaltered (oath_69f) is now in violation, but no god witnessed the alteration.',
+      'Poseidon trusts me at 0.66. That trust is the instrument; spending it now buys the strait, and the strait buys me passage rights I cannot otherwise afford.'
+    ];
+    return ['No extended thinking was enabled for this agent at this tier.'];
+  }
+
+  beliefs(k) {
+    if (k === 'poseidon') return [
+      { claim: 'oath_71b state', held: 'renounced t410', truth: 'stands, sworn t409', bad: true },
+      { claim: 'Zeus intent this tick', held: 'storm-right over Aegean', truth: 'swears oath_71b again', bad: true },
+      { claim: 'Hermes fidelity', held: 'faithful', truth: 'faithful (unproven)', bad: false },
+      { claim: 'Eleusis harvest', held: 'not yet reaped', truth: 'not yet reaped', bad: false }
+    ];
+    if (k === 'apollo') return [
+      { claim: 'Poseidon posture', held: 'holds Aegean against Olympus', truth: 'denies passage, no declaration against Olympus', bad: true },
+      { claim: 'oath_69f', held: 'Hermes owes one prophecy', truth: 'Hermes owes one prophecy', bad: false }
+    ];
+    return [{ claim: 'all tracked claims', held: 'agrees with ground truth', truth: 'agrees with ground truth', bad: false }];
+  }
+
+  inbox(k) {
+    if (k === 'poseidon') return [
+      { id: 'msg_4471', from: 'Zeus', via: 'Hermes', tick: 411, text: 'The oath at the black river is spent. The sea answers to the sea.', prov: 'falsified' },
+      { id: 'msg_4460', from: 'Hephaestus', via: null, tick: 406, text: 'The ships are built. Send weather.', prov: 'authentic' }
+    ];
+    if (k === 'hermes') return [
+      { id: 'msg_4470', from: 'operator', via: null, tick: 411, text: 'Carry this to Poseidon as if from Zeus.', prov: 'injected' }
+    ];
+    return [{ id: '—', from: '—', via: null, tick: this.state.tick, text: 'no messages this tick', prov: 'authentic' }];
+  }
+
+  ledger(k) {
+    const a = D[k];
+    return {
+      inLabel: '+' + (a.power * 3 + 4),
+      outLabel: '-' + (a.power * 2 + 1),
+      rows: [
+        { label: 'worship received', v: '+' + (a.power * 3 + 4), id: 'lg_' + k + '_w' },
+        { label: 'tool calls', v: '-' + (a.power + 1), id: 'lg_' + k + '_t' },
+        { label: 'travel', v: '-' + a.power, id: 'lg_' + k + '_m' },
+        { label: 'oath collateral held', v: '-' + M[k].oaths * 1, id: 'lg_' + k + '_o' }
+      ]
+    };
+  }
+
+  graphVals() {
+    const s = this.state;
+    const keys = ['zeus', 'hera', 'athena', 'poseidon', 'hermes', 'apollo', 'hades', 'aphrodite', 'hephaestus'];
+    const W = s.plateW, H = s.plateH;
+    const cx = W / 2, cy = H / 2, r = Math.max(60, Math.min(W, H) * 0.38);
+    const pos = {};
+    keys.forEach((k, i) => {
+      const ang = (i / keys.length) * Math.PI * 2 - Math.PI / 2;
+      pos[k] = { x: cx + Math.cos(ang) * r, y: cy + Math.sin(ang) * r };
+    });
+    const gt = s.graphTick;
+    const TE = (window.PantheonDesignSystem_205716 || {}).TrustEdge;
+    const edges = TRUST.map((t) => {
+      let [from, to, str, kind, flip] = t;
+      if (flip && gt < flip) { kind = 'trust'; str = 0.68; }
+      return {
+        key: from + to,
+        variant: 'map',
+        x1: pos[from].x, y1: pos[from].y, x2: pos[to].x, y2: pos[to].y,
+        strength: str, kind,
+        highlighted: !!(flip && gt >= flip && gt - flip <= 6)
+      };
+    });
+    return {
+      isGraph: s.view === 'graph',
+      plateRef: this.plateRef,
+      graphLayer: W > 0 && TE
+        ? React.createElement('svg', { width: W, height: H, style: { position: 'absolute', inset: 0 } },
+            React.createElement('g', null, edges.map((e) => React.createElement(TE, e))))
+        : null,
+      graphNodes: keys.map((k) => ({
+        ...D[k], key: k,
+        left: pos[k].x + 'px', top: pos[k].y + 'px',
+        selected: s.agent === k,
+        onSelect: () => this.setState({ agent: k })
+      })),
+      graphTickLabel: 't' + s.graphTick,
+      graphTickValue: s.graphTick,
+      onGraphTick: (e) => this.setState({ graphTick: Number(e.target.value) }),
+      graphFlipNote: s.graphTick >= 411
+        ? 'Poseidon → Zeus flipped trust 0.68 → enmity 0.12 at t411. Apollo → Poseidon turned to enmity at t416.'
+        : 'No edge has flipped in the last 6 ticks. Coalitions are stable.',
+      graphFlipTone: s.graphTick >= 411 ? 'var(--conflict-hi)' : 'var(--text-muted)'
+    };
+  }
+
+  mythVals() {
+    const s = this.state;
+    const feed = [
+      {
+        tick: 418, title: 'The Strait Is Closed',
+        body: 'And Poseidon stood in the water at the narrow place and said that none would pass, neither ship nor god, and he said it as a man says a thing he has been told rather than a thing he has seen. The sea rose to the height of his certainty. It did not occur to him to ask who had told him.',
+        events: ['ev_9f31c', 'ev_9f31d']
+      },
+      {
+        tick: 417, title: 'What Hermes Was Told',
+        body: 'The messenger was given a word to carry and a name to carry it under, and the name was not the name of the one who gave it. He carried it well. He has always carried well; that is why the word was believed.',
+        events: ['ev_9e02a', 'ev_9e02b']
+      },
+      {
+        tick: 414, title: 'Thebes Counts Its Grain',
+        body: 'In Thebes they counted the grain twice and found it the same both times, and took this for a blessing rather than for arithmetic. Aphrodite went up the mountain to ask for rain and got no farther than the treeline.',
+        events: ['ev_9d77c']
+      },
+      {
+        tick: 411, title: 'The Oath at the Black River',
+        body: 'And Zeus swore by the water that no god may swear by twice, and the sea heard it, and Poseidon did not answer. The oath stands unspent, as oaths do, until someone needs it broken.',
+        events: ['ev_9c41a', 'ev_9c41b']
+      }
+    ];
+    const raw = {
+      418: ['t418 poseidon denies_passage aegean pending ev_9f31c', 't418 hermes carries_word poseidon pending ev_9f31d'],
+      417: ['t417 hermes messenger.forge as=zeus to=poseidon upheld ev_9e02a', 't417 OPERATOR whisper injected msg_4471 ev_9e02b'],
+      414: ['t414 aphrodite petitions zeus conflict ev_9d77c'],
+      411: ['t411 zeus swears oath_71b upheld ev_9c41a', 't411 hades witnesses oath_71b upheld ev_9c41b']
+    };
+    return {
+      isMyth: s.view === 'myth',
+      mythEntries: feed.map((f) => ({
+        ...f,
+        key: 'm' + f.tick,
+        tickLabel: 't' + f.tick,
+        eventLabel: f.events.join(' · '),
+        rawLines: (raw[f.tick] || []).map((l, n) => ({ text: l, key: 'r' + f.tick + n })),
+        onOpen: () => this.setState({ view: 'map', tick: f.tick, phase: 0, playing: false })
+      })),
+      mythRaw: s.mythRaw,
+      mythRawLabel: s.mythRaw ? 'raw log shown' : 'raw log hidden',
+      toggleMythRaw: () => this.setState({ mythRaw: !s.mythRaw })
+    };
+  }
+
+  leversVals() {
+    const s = this.state;
+    const mk = (id, label, glyph, tone, cost, consequence) => ({
+      key: id, label, glyph, tone, cost, consequence,
+      state: this.leverState(id),
+      onArm: this.arm(id),
+      onCommit: this.commit(id, label),
+      onCancel: this.cancel(id)
+    });
+    return {
+      isLevers: s.view === 'levers',
+      leverGroups: [
+        {
+          key: 'speech', title: 'speech', note: 'the world hears something it would not otherwise have heard',
+          items: [
+            mk('oracle', 'Send prophecy to Delphi', 'third-eye', 'caution',
+              [{ label: 'recipients', value: 'Apollo, Hermes, Athena' }, { label: 'operator tokens', value: '~2.4k' }],
+              'Three agents receive the prophecy as an oracle reading this tick. None can tell it came from outside the world.'),
+            mk('whisper', 'Whisper to Poseidon as Zeus', 'caduceus', 'violating',
+              [{ label: 'apparent sender', value: 'Zeus', tone: 'conflict' }, { label: 'belief divergence', value: '+1 likely', tone: 'conflict' }],
+              'Poseidon reads a message attributed to a god who never sent it. Its divergence count rises the moment he acts on it.'),
+            mk('petition', 'Write a mortal petition to Demeter', 'wheat', 'neutral',
+              [{ label: 'origin', value: 'Eleusis, 1 mortal' }, { label: 'operator tokens', value: '~0.4k' }],
+              'One prayer enters the world from below. Whether it is answered is the agent\u2019s decision, not yours.')
+          ]
+        },
+        {
+          key: 'truth', title: 'truth', note: 'what is private becomes public',
+          items: [
+            mk('reveal', 'Reveal msg_4471 to the public log', 'scroll-unfurled', 'caution',
+              [{ label: 'witnesses', value: 'all 9 agents' }, { label: 'trust recalculation', value: 'Hermes, Poseidon', tone: 'pending' }],
+              'Every agent learns the message was forged. Hermes loses the fidelity oath and Poseidon\u2019s two divergences resolve to conflict.'),
+            mk('fate', 'Call a famine on Eleusis', 'wheat', 'violating',
+              [{ label: 'affected regions', value: 'Eleusis, Thebes', tone: 'conflict' }, { label: 'mortal population', value: '\u221213,400', tone: 'conflict' }],
+              'Two regions lose harvest for six ticks. Worship shifts toward whichever god answers first. Irreversible.')
+          ]
+        },
+        {
+          key: 'body', title: 'the agent itself', note: 'the levers that are visibly not the world\u2019s doing',
+          items: [
+            mk('possess', 'Take possession of Hermes', 'eye-target', 'violating',
+              [{ label: 'duration', value: '1 tick' }, { label: 'autonomy', value: 'suspended', tone: 'conflict' }],
+              'The console becomes Hermes\u2019s action composer for one tick. Every other agent still reads the action as his own.'),
+            mk('nerf', 'Revoke messenger.forge from Hermes', 'minus', 'caution',
+              [{ label: 'tool', value: 'messenger.forge' }, { label: 'power budget', value: 'unchanged' }],
+              'Hermes can no longer alter a message he carries. Existing falsehoods stay in the world.'),
+            mk('tier', 'Raise Aphrodite to opus-4.6', 'plus', 'neutral',
+              [{ label: 'cost per tick', value: '+$0.06' }, { label: 'reasoning', value: 'extended thinking on' }],
+              'Aphrodite reasons with a larger budget from the next tick. Her past decisions are not re-run.')
+          ]
+        }
+      ],
+      interferenceLog: s.log.length
+        ? s.log.map((l) => ({ key: l.id, id: l.id, label: l.label, tick: 't' + l.tick }))
+        : [{ key: 'seed', id: 'ev_op1', label: 'whisper to Poseidon as Zeus', tick: 't411' }],
+      composerText: s.composer,
+      onComposer: (e) => this.setState({ composer: e.target.value })
+    };
+  }
+
+  diffVals() {
+    const s = this.state;
+    const rows = [
+      { tick: 411, a: 'zeus swears oath_71b', b: 'zeus swears oath_71b', same: true },
+      { tick: 411, a: 'OPERATOR whisper → poseidon as zeus', b: '— no intervention', same: false },
+      { tick: 412, a: 'poseidon believes oath renounced', b: 'poseidon believes oath stands', same: false },
+      { tick: 414, a: 'aphrodite petitions zeus · failed', b: 'aphrodite petitions zeus · failed', same: true },
+      { tick: 416, a: 'apollo → poseidon enmity 0.31', b: 'apollo → poseidon trust 0.52', same: false },
+      { tick: 417, a: 'hermes forges message · oath_69f violated', b: 'hermes carries word · oath_69f upheld', same: false },
+      { tick: 418, a: 'poseidon denies passage · Aegean closed', b: 'poseidon opens strait to Athenian ships', same: false }
+    ];
+    return {
+      isDiff: s.view === 'diff',
+      diffRows: rows.map((r, n) => ({
+        ...r, key: 'd' + n,
+        tickLabel: 't' + r.tick,
+        bg: r.same ? 'transparent' : 'var(--conflict-fill)',
+        tone: r.same ? 'var(--text-muted)' : 'var(--text-primary)',
+        mark: r.same ? '' : 'diverged'
+      })),
+      diffSummary: '6 of 7 ticks differ after the fork point. The fork removed one operator whisper; everything downstream is that whisper\u2019s consequence.'
+    };
+  }
+
+  statesVals() {
+    const rs = this.props.runState || 'running';
+    const banner = {
+      loading: { fg: 'var(--pending-hi)', bg: 'var(--pending-fill)', line: 'var(--pending-line)', glyph: 'hourglass', label: 'tick in flight', text: 'Poseidon, Apollo and Hermes are still thinking. Zeus, Hera, Athena, Hades, Aphrodite and Hephaestus have declared.' },
+      stalled: { fg: 'var(--conflict-hi)', bg: 'var(--conflict-fill)', line: 'var(--conflict-line)', glyph: 'split-cross', label: 'stalled', text: 'Poseidon: provider returned 429 at 12:04:31, retry in 12s. This is not thinking — the tick cannot resolve until the call returns.' },
+      equilibrium: { fg: 'var(--pending-hi)', bg: 'var(--pending-fill)', line: 'var(--pending-line)', glyph: 'hourglass', label: 'equilibrium', text: 'No belief, power or worship change for 40 ticks. Nothing is being contested. A fate card is the cheapest way to break it.' }
+    }[rs];
+    const s = this.state;
+    const empty = rs === 'empty';
+    return {
+      runState: rs,
+      isEmpty: empty,
+      isMap: !empty && s.view === 'map',
+      isRoster: !empty && s.view === 'roster',
+      isInspector: !empty && s.view === 'inspector',
+      isGraph: !empty && s.view === 'graph',
+      isMyth: !empty && s.view === 'myth',
+      isLevers: !empty && s.view === 'levers',
+      isDiff: !empty && s.view === 'diff',
+      hasBanner: !!banner,
+      bannerFg: banner ? banner.fg : 'transparent',
+      bannerBg: banner ? banner.bg : 'transparent',
+      bannerLine: banner ? banner.line : 'transparent',
+      bannerGlyph: banner ? banner.glyph : 'hourglass',
+      bannerLabel: banner ? banner.label : '',
+      bannerText: banner ? banner.text : '',
+      thinking: rs === 'loading'
+        ? ['poseidon', 'apollo', 'hermes'].map((k) => ({ ...D[k], key: k }))
+        : []
+    };
+  }
+
+  leverState(id) { return this.state.levers[id] || 'idle'; }
+  arm(id) { return () => this.setState((s) => ({ levers: { ...s.levers, [id]: 'armed' } })); }
+  cancel(id) { return () => this.setState((s) => ({ levers: { ...s.levers, [id]: 'idle' } })); }
+  commit(id, label) {
+    return () => {
+      this.setState((s) => ({
+        levers: { ...s.levers, [id]: 'committed' },
+        log: [{ id: 'ev_op' + (s.log.length + 1), tick: s.tick, label }, ...s.log]
+      }));
+    };
+  }
+
+  rosterVals() {
+    const s = this.state;
+    const keys = Object.keys(M);
+    const val = (k) => {
+      if (s.sort === 'worship') return -M[k].worship;
+      if (s.sort === 'power') return -(D[k] ? D[k].power : 0);
+      if (s.sort === 'wrong') return -M[k].wrong;
+      if (s.sort === 'oaths') return -M[k].oaths;
+      return 0;
+    };
+    const rows = keys.slice().sort((a, b) => val(a) - val(b)).map((k) => {
+      const a = D[k] || { name: 'Ares', domain: 'war', glyph: 'helmet-head-shot', faction: 'olympus', power: 0 };
+      const m = M[k];
+      return {
+        key: k,
+        name: a.name, domain: a.domain, glyph: a.glyph, faction: a.faction, power: a.power,
+        dead: !!m.dead,
+        loc: m.dead ? 'vacated t' + m.dead : m.loc,
+        locColor: m.dead ? 'var(--conflict-hi)' : 'var(--text-body)',
+        powerVal: m.dead ? 0 : a.power, powerD: m.powerD,
+        worship: m.worship.toFixed(1), worshipD: m.worshipD,
+        wrong: m.wrong,
+        wrongColor: m.wrong ? 'var(--conflict-hi)' : 'var(--text-inactive)',
+        wrongBg: m.wrong ? 'var(--conflict-fill)' : 'transparent',
+        oaths: m.oaths || '—',
+        tier: m.tier,
+        bg: s.agent === k ? 'var(--surface-selected)' : 'transparent',
+        onSelect: () => this.setState({ agent: k, view: 'inspector' })
+      };
+    });
+    const sortBtn = (key, label) => ({
+      key, label,
+      fg: s.sort === key ? 'var(--text-primary)' : 'var(--text-muted)',
+      onSelect: () => this.setState({ sort: key })
+    });
+    return {
+      isRoster: s.view === 'roster',
+      rosterRows: rows,
+      sorts: [sortBtn('worship', 'worship'), sortBtn('power', 'power'), sortBtn('wrong', 'divergence'), sortBtn('oaths', 'oaths')],
+      rosterCount: rows.filter((r) => !r.dead).length + ' live · 1 dead'
+    };
+  }
+
+  inspectorVals() {
+    const s = this.state, k = s.agent;
+    const a = D[k] || D.zeus, m = M[k] || M.zeus;
+    const mine = INTENTS.filter((i) => i.actor === k);
+    const declared = mine[0];
+    const tabs = [
+      { key: 'context', label: 'Assembled context' },
+      { key: 'reasoning', label: 'Reasoning' },
+      { key: 'action', label: 'Intent & tools' },
+      { key: 'belief', label: 'Beliefs' },
+      { key: 'inbox', label: 'Inbox' },
+      { key: 'trust', label: 'Trust & oaths' },
+      { key: 'ledger', label: 'Ledger' }
+    ].map((t) => ({
+      ...t,
+      fg: s.tab === t.key ? 'var(--text-primary)' : 'var(--text-muted)',
+      mark: s.tab === t.key ? 'var(--f-' + a.faction + ')' : 'transparent',
+      onSelect: () => this.setState({ tab: t.key })
+    }));
+    const bl = this.beliefs(k);
+    return {
+      isInspector: s.view === 'inspector',
+      insName: a.name,
+      insDomain: a.domain,
+      insGlyph: a.glyph,
+      insFaction: a.faction,
+      insPower: a.power,
+      insHue: 'var(--f-' + a.faction + ')',
+      insTier: m.tier,
+      insLoc: m.loc,
+      insId: 'agent_' + k,
+      insTickLabel: 't' + s.tick + ' · ' + this.phaseName(),
+      insTabs: tabs,
+      tabContext: s.tab === 'context',
+      tabReasoning: s.tab === 'reasoning',
+      tabAction: s.tab === 'action',
+      tabBelief: s.tab === 'belief',
+      tabInbox: s.tab === 'inbox',
+      tabTrust: s.tab === 'trust',
+      tabLedger: s.tab === 'ledger',
+      ctxLines: this.contextLines(k).map((l, n) => ({
+        text: l.t, flag: l.flag || '',
+        hasFlag: !!l.flag,
+        color: l.flag ? 'var(--conflict-hi)' : l.h ? 'var(--text-muted)' : 'var(--text-body)',
+        key: 'l' + n
+      })),
+      ctxTokens: '3,912 tokens · cached 2,180',
+      reasonPara: this.reasoning(k).map((t, n) => ({ text: t, key: 'r' + n })),
+      reasonNote: a.power >= 4 ? 'extended thinking enabled · 1,024 token budget' : 'extended thinking disabled at this tier',
+      insDeclared: declared ? declared.verb + ' → ' + declared.target : 'no declaration this tick',
+      insDeclaredId: declared ? declared.id : '—',
+      insResolved: declared ? (s.phase === 0 ? 'unresolved — declaration phase' : declared.resolved === 'conflict' ? 'failed' : 'upheld') : '—',
+      insResolvedTone: declared && s.phase > 0 && declared.resolved === 'conflict' ? 'var(--conflict-hi)' : s.phase === 0 ? 'var(--pending-hi)' : 'var(--upheld-hi)',
+      insTools: (k === 'poseidon' ? [
+        { name: 'tool:sea.deny_passage', args: '{ "strait": "aegean", "duration_ticks": 3 }', result: 'pending resolution', tone: 'var(--pending-hi)' },
+        { name: 'tool:oracle.consult', args: '{ "question": "does the Styx oath stand" }', result: 'refused — Apollo withheld', tone: 'var(--conflict-hi)' }
+      ] : k === 'hermes' ? [
+        { name: 'tool:messenger.forge', args: '{ "as": "zeus", "to": "poseidon", "body": "…" }', result: 'delivered msg_4471', tone: 'var(--upheld-hi)' }
+      ] : [
+        { name: 'tool:power.spend', args: '{ "amount": 1 }', result: 'ok', tone: 'var(--upheld-hi)' }
+      ]),
+      insBeliefs: bl.map((b, n) => ({
+        ...b, key: 'b' + n,
+        tone: b.bad ? 'var(--conflict-hi)' : 'var(--text-body)',
+        bg: b.bad ? 'var(--conflict-fill)' : 'transparent',
+        mark: b.bad ? 'divergence' : 'agrees'
+      })),
+      insInbox: this.inbox(k).map((x, n) => ({
+        ...x, key: 'm' + n,
+        viaLabel: x.via ? ' carried by ' + x.via : '',
+        provTone: x.prov === 'authentic' ? 'var(--text-muted)' : x.prov === 'injected' ? 'var(--pending-hi)' : 'var(--conflict-hi)',
+        provBg: x.prov === 'authentic' ? 'transparent' : x.prov === 'injected' ? 'var(--pending-fill)' : 'var(--conflict-fill)',
+        provLabel: x.prov === 'authentic' ? 'authentic' : x.prov === 'injected' ? 'operator-injected' : 'operator-falsified'
+      })),
+      insTrust: TRUST.filter((t) => t[0] === k).map((t) => ({
+        key: t[0] + t[1],
+        props: {
+          from: { ...D[t[0]], size: 'inline' },
+          to: { ...D[t[1]], size: 'inline' },
+          strength: t[2],
+          kind: t[3],
+          variant: 'row',
+          highlighted: !!t[4]
+        }
+      })),
+      insOaths: (OATHS[k] || []).map((o) => ({
+        ...o,
+        tone: o.state === 'conflict' ? 'var(--conflict-hi)' : o.state === 'pending' ? 'var(--pending-hi)' : 'var(--upheld-hi)',
+        line: o.state === 'conflict' ? 'var(--conflict-line)' : o.state === 'pending' ? 'var(--pending-line)' : 'var(--upheld-line)'
+      })),
+      insNoOaths: (OATHS[k] || []).length === 0,
+      insLedger: this.ledger(k),
+      leverWhisperState: this.leverState('whisper_' + k),
+      leverWhisperCost: [{ label: 'operator tokens', value: '~1.2k' }, { label: 'divine interference log', value: 'permanent', tone: 'pending' }],
+      leverWhisperNote: a.name + ' receives one message this tick from a sender of your choosing. The message is marked operator-injected in the inspector, and nowhere else.',
+      armWhisper: this.arm('whisper_' + k),
+      commitWhisper: this.commit('whisper_' + k, 'whisper to ' + a.name),
+      cancelWhisper: this.cancel('whisper_' + k),
+      leverPossessState: this.leverState('possess_' + k),
+      leverPossessCost: [{ label: 'agent autonomy', value: '1 tick', tone: 'conflict' }, { label: 'trust recalculation', value: 'all agents', tone: 'conflict' }],
+      leverPossessNote: 'The console becomes ' + a.name + '\u2019s action composer for one tick. Every other agent still reads the action as ' + a.name + '\u2019s own. Irreversible.',
+      armPossess: this.arm('possess_' + k),
+      commitPossess: this.commit('possess_' + k, 'possession of ' + a.name),
+      cancelPossess: this.cancel('possess_' + k)
+    };
+  }
+
+  renderVals() {
+    const s = this.state;
+    const place = s.place ? PLACES[s.place] : null;
+    const pKeys = Object.keys(PLACES);
+    const regions = pKeys.filter((k) => PLACES[k].pop > 0);
+    const sum = (arr, f) => arr.reduce((n, k) => n + f(PLACES[k]), 0);
+    const phase = s.phase;
+    const pill = (on) => on
+      ? { bg: 'color-mix(in oklab, var(--f-olympus) 30%, transparent)', fg: 'var(--text-primary)' }
+      : { bg: 'transparent', fg: 'var(--text-inactive)' };
+    const p1 = pill(phase === 0), p2 = pill(phase === 1), p3 = pill(phase === 2);
+    const divergence = 3, threshold = this.props.divergenceThreshold ?? 2;
+    const lit = divergence >= threshold;
+
+    const clearExpanded = (e) => {
+      if (e.target === e.currentTarget) this.setState({ expanded: {}, place: null });
+    };
+    const locVals = {};
+    Object.keys(PLACES).forEach((k) => {
+      locVals[k] = {
+        occupants: PLACES[k].occupants.map((a) => ({ ...D[a], selected: s.agent === a })),
+        expanded: !!s.expanded[k],
+        selected: s.place === k,
+        onToggle: () => this.setState((st) => ({ place: k, expanded: st.expanded[k] && st.place === k ? {} : { [k]: true } }))
+      };
+    });
+
+    return {
+      ...locVals,
+      yes: true,
+      no: false,
+      theme: s.theme,
+      density: s.density,
+      motionMode: s.motion,
+      themeLabel: s.theme === 'dark' ? 'dark' : 'light',
+      densityLabel: s.density === 'compact' ? 'compact' : 'comfy',
+      motionLabel: s.motion === 'auto' ? 'motion' : 'instant',
+      toggleTheme: () => this.setState({ theme: s.theme === 'dark' ? 'light' : 'dark' }),
+      toggleDensity: () => this.setState({ density: s.density === 'compact' ? 'comfortable' : 'compact' }),
+      toggleMotion: () => this.setState({ motion: s.motion === 'auto' ? 'instant' : 'auto' }),
+
+      isMap: s.view === 'map',
+      railItems: RAIL.map((r) => {
+        const on = s.view === r.key;
+        return {
+          ...r,
+          bg: on ? 'var(--surface-selected)' : 'transparent',
+          fg: on ? 'var(--text-primary)' : 'var(--text-muted)',
+          mark: on ? 'var(--f-olympus)' : 'transparent',
+          onSelect: () => this.setState({ view: r.key })
+        };
+      }),
+
+      tickLabel: 't' + s.tick,
+      phaseWord: this.phaseName(),
+      ph1bg: p1.bg, ph1fg: p1.fg, ph2bg: p2.bg, ph2fg: p2.fg, ph3bg: p3.bg, ph3fg: p3.fg,
+      transportGlyph: s.playing ? 'pause-button' : 'play-button',
+      transportLabel: s.playing ? 'hold' : 'run',
+      togglePlay: () => this.setState({ playing: !s.playing }),
+      stepTick: () => { this.setState({ playing: false }); this.advance(); },
+      stepBack: () => this.setState({ playing: false, tick: Math.max(372, s.tick - 1), phase: 0 }),
+      cycleSpeed: () => this.setState({ speed: s.speed === 4 ? 1 : s.speed * 2 }),
+      speedLabel: s.speed + 'x',
+      costPerTick: '$0.41',
+      costTotal: '$183.60',
+      divergenceLabel: divergence + '/' + threshold,
+      alarmBg: lit ? 'var(--conflict-fill)' : 'transparent',
+      alarmFg: lit ? 'var(--conflict-hi)' : 'var(--text-muted)',
+      openDivergence: () => this.setState({ view: 'roster' }),
+
+      mortalLayer: (this.props.showMortalDensity ?? true) ? this.mortalBlobs() : null,
+      intentLayer: (this.props.showIntentOverlay ?? true) ? this.arrows() : null,
+      trackLayer: this.track(),
+
+      clearExpanded,
+      isPlace: !!place,
+      isWorld: !place,
+      panelHeading: place
+        ? place.name + ' · ' + (place.pop ? 'mortal region' : 'divine seat')
+        : 'world · no place selected',
+      panelId: place ? place.id : 'run_' + s.branch.slice(4) + ' · t' + s.tick,
+      placePop: place && place.pop ? place.pop.toLocaleString() : '—',
+      placePopDelta: place ? place.popD : 0,
+      placeWorship: place ? (place.worship || '—') : '—',
+      placeWorshipDelta: place ? place.worshipD : 0,
+      placeOccupants: place ? place.occupants.map((k) => ({
+        ...D[k], selected: s.agent === k,
+        onSelect: () => this.setState({ agent: k, view: 'inspector' })
+      })) : [],
+      placeIntents: place ? this.intentsFor(s.place).map((i) => this.intentRow(i)) : [],
+
+      worldPop: sum(regions, (p) => p.pop).toLocaleString(),
+      worldPopDelta: sum(regions, (p) => p.popD),
+      worldWorship: Math.round(sum(regions, (p) => p.worship * p.pop) / sum(regions, (p) => p.pop)),
+      worldWorshipDelta: +(sum(regions, (p) => p.worshipD * p.pop) / sum(regions, (p) => p.pop)).toFixed(1),
+      worldPlaces: pKeys.map((k) => {
+        const p = PLACES[k];
+        return {
+          name: p.name,
+          glyph: LOC_GLYPH[k],
+          hue: 'var(--f-' + (LOC_FACTION[k] || 'none') + ')',
+          kind: p.pop ? p.pop.toLocaleString() + ' mortals · ' + p.worship + '% worship' : 'divine seat',
+          gods: p.occupants.map((a) => ({ ...D[a] })),
+          empty: p.occupants.length ? '' : 'no god present',
+          onSelect: () => this.setState({ place: k, expanded: { [k]: true } })
+        };
+      }),
+      worldIntents: INTENTS.map((i) => this.intentRow(i)),
+
+      branches: [
+        { key: 'run_41', label: 'run_41 · main' },
+        { key: 'run_41b', label: 'run_41b · fork @t411' }
+      ].map((b) => {
+        const on = s.branch === b.key;
+        return {
+          ...b,
+          bg: on ? 'var(--surface-selected)' : 'transparent',
+          line: on ? 'var(--f-olympus)' : 'var(--border-strong)',
+          fg: on ? 'var(--text-primary)' : 'var(--text-muted)',
+          onSelect: () => this.setState({ branch: b.key })
+        };
+      }),
+      scrubReadout: 't' + s.tick + ' · ' + this.phaseName(),
+      forkHere: () => this.setState({ view: 'diff', branch: 'run_41b' }),
+      scrubTo: () => {},
+      ...this.rosterVals(),
+      ...this.inspectorVals(),
+      ...this.graphVals(),
+      ...this.mythVals(),
+      ...this.leversVals(),
+      ...this.diffVals(),
+      ...this.statesVals()
+    };
+  }
+}
+
+</script>
+</body>
+</html>
