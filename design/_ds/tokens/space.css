@@ -1,0 +1,38 @@
+/* Space, radius, line, elevation. Console geometry: hairlines and near-square corners. */
+:root {
+  --s-1: 2px;
+  --s-2: 4px;
+  --s-3: 6px;
+  --s-4: 8px;
+  --s-5: 12px;
+  --s-6: 16px;
+  --s-7: 24px;
+  --s-8: 32px;
+  --s-9: 48px;
+
+  --r-1: 2px;   /* chips, inputs, rows */
+  --r-2: 3px;   /* panels, cards */
+  --r-3: 5px;   /* dialogs, tooltips */
+  --r-pill: 999px;
+  --r-token: 50%; /* map tokens are always circular */
+
+  --line-1: 1px;
+  --line-2: 2px;
+  --line-glyph: 1.5px; /* icon stroke equivalent when outlining */
+
+  /* Elevation in dark mode is surface value, not shadow. Shadows exist for
+     overlays that must detach from the plate — dialogs, tooltips, menus. */
+  --shadow-none: none;
+  --shadow-overlay: 0 8px 24px -6px rgb(0 0 0 / 0.6), 0 0 0 1px var(--border-line);
+  --shadow-token: 0 0 0 1px var(--map-bg), 0 1px 2px rgb(0 0 0 / 0.5);
+  --glow-focus: 0 0 0 2px color-mix(in oklab, var(--focus-ring) 55%, transparent);
+
+  --token-inline: 14px;  /* AgentBadge inline glyph box */
+  --token-row: 20px;     /* AgentBadge row glyph box */
+  --token-map: 28px;     /* AgentBadge map token */
+}
+
+[data-theme="light"] {
+  --shadow-overlay: 0 10px 28px -8px rgb(16 24 40 / 0.22), 0 0 0 1px var(--border-line);
+  --shadow-token: 0 0 0 1px #fff, 0 1px 2px rgb(16 24 40 / 0.18);
+}

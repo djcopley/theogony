@@ -1,0 +1,169 @@
+/* PANTHEON COLOR — every channel is reserved. Never reuse a channel for decoration.
+   Hue        → allegiance / faction / location   (6 distinguishable hues, no more)
+   Fill weight→ power level                       (same hue, lighter = weaker)
+   Red        → belief divergence, conflict, violation
+   Amber      → declared-but-unexecuted intent, warning, pending
+   Green      → confirmed, upheld, resolved
+   Neutral    → structure, chrome, inactive agents. The default for anything unencoded.
+   Dark is the primary mode. Light is a supported alternate. Never use a literal. */
+
+:root,
+[data-theme="dark"] {
+  color-scheme: dark;
+
+  /* ---- neutral ramp (structure + chrome) ---- */
+  --n-0: #07090b;
+  --n-1: #0c0f13;
+  --n-2: #12161b;
+  --n-3: #1a1f26;
+  --n-4: #232a33;
+  --n-5: #333c47;
+  --n-6: #4c5866;
+  --n-7: #71808f;
+  --n-8: #a7b3c0;
+  --n-9: #e2e8ef;
+  --n-10: #f7fafc;
+
+  /* ---- faction hues: allegiance only ---- */
+  --f-olympus: #4a7fd1;    /* sky / law / Zeus's house */
+  --f-olympus-hi: #8bb6ff;
+  --f-sea: #3e93ac;        /* water / Poseidon */
+  --f-sea-hi: #6fcbe0;
+  --f-oracle: #6c68d1;     /* prophecy / Delphi */
+  --f-oracle-hi: #a29dff;
+  --f-underworld: #9457b8; /* Hades / the dead */
+  --f-underworld-hi: #c391e0;
+  --f-cyprus: #c25c84;     /* desire / Aphrodite */
+  --f-cyprus-hi: #f295b4;
+  --f-forge: #a8814a;      /* craft / earth / Hephaestus */
+  --f-forge-hi: #d9ae72;
+  --f-none: var(--n-7);    /* unaligned / inactive agent */
+
+  /* ---- power: fill weight against the faction hue ----
+     0 = powerless outline, 5 = full-chroma solid. Apply with color-mix. */
+  --power-0: 0%;
+  --power-1: 16%;
+  --power-2: 34%;
+  --power-3: 55%;
+  --power-4: 78%;
+  --power-5: 100%;
+
+  /* ---- reserved semantic channels ---- */
+  --conflict: #e23d3d;
+  --conflict-hi: #ff7a7a;
+  --conflict-fill: #38151a;
+  --conflict-line: #6e2228;
+
+  --pending: #d99a2b;
+  --pending-hi: #f2bd52;
+  --pending-fill: #35270f;
+  --pending-line: #6b4d17;
+
+  --upheld: #2fa55c;
+  --upheld-hi: #56d189;
+  --upheld-fill: #102c1d;
+  --upheld-line: #1d5a35;
+
+  /* ---- surface aliases ---- */
+  --surface-void: var(--n-0);
+  --surface-canvas: var(--n-1);
+  --surface-panel: var(--n-2);
+  --surface-raised: var(--n-3);
+  --surface-inset: var(--n-0);
+  --surface-hover: #1c222a;
+  --surface-active: #232b35;
+  --surface-selected: #16202e;
+
+  /* ---- text aliases ---- */
+  --text-primary: var(--n-9);
+  --text-body: var(--n-8);
+  --text-muted: var(--n-7);
+  --text-inactive: var(--n-6);
+  --text-inverse: var(--n-0);
+  --text-myth: #d8cfbd;      /* serif feed only */
+  --text-myth-muted: #93897a;
+
+  /* ---- line + focus ---- */
+  --border-hair: #1e242c;
+  --border-line: var(--n-4);
+  --border-strong: var(--n-5);
+  --focus-ring: #8bb6ff;
+
+  /* ---- map plate ---- */
+  --map-bg: #090c10;
+  --map-grid: #141a21;
+  --map-edge: #2a333d;
+  --myth-bg: #100f0d;         /* the one warm surface in the system */
+}
+
+[data-theme="light"] {
+  color-scheme: light;
+
+  --n-0: #ffffff;
+  --n-1: #f6f7f9;
+  --n-2: #ffffff;
+  --n-3: #eff1f4;
+  --n-4: #dfe3e9;
+  --n-5: #c4ccd6;
+  --n-6: #97a2ae;
+  --n-7: #66717e;
+  --n-8: #3c4550;
+  --n-9: #16191e;
+  --n-10: #000000;
+
+  --f-olympus: #2c5fb0;
+  --f-olympus-hi: #1b478c;
+  --f-sea: #1f7791;
+  --f-sea-hi: #145a70;
+  --f-oracle: #4f4ab8;
+  --f-oracle-hi: #3a3596;
+  --f-underworld: #7b3ca3;
+  --f-underworld-hi: #5f2b81;
+  --f-cyprus: #a83d68;
+  --f-cyprus-hi: #862c50;
+  --f-forge: #8a6430;
+  --f-forge-hi: #6c4c20;
+  --f-none: var(--n-6);
+
+  --conflict: #c62222;
+  --conflict-hi: #96140f;
+  --conflict-fill: #fdecec;
+  --conflict-line: #f0bcbc;
+
+  --pending: #ab7208;
+  --pending-hi: #855700;
+  --pending-fill: #fdf3e1;
+  --pending-line: #efd6a4;
+
+  --upheld: #17803d;
+  --upheld-hi: #10632e;
+  --upheld-fill: #e9f7ee;
+  --upheld-line: #b5e0c4;
+
+  --surface-void: var(--n-1);
+  --surface-canvas: var(--n-1);
+  --surface-panel: #ffffff;
+  --surface-raised: #ffffff;
+  --surface-inset: #f1f3f6;
+  --surface-hover: #f1f3f6;
+  --surface-active: #e7eaef;
+  --surface-selected: #e8effa;
+
+  --text-primary: var(--n-9);
+  --text-body: var(--n-8);
+  --text-muted: var(--n-7);
+  --text-inactive: var(--n-6);
+  --text-inverse: #ffffff;
+  --text-myth: #2b241a;
+  --text-myth-muted: #6b6152;
+
+  --border-hair: #e8ebef;
+  --border-line: var(--n-4);
+  --border-strong: var(--n-5);
+  --focus-ring: #2c5fb0;
+
+  --map-bg: #f2f4f7;
+  --map-grid: #e4e8ee;
+  --map-edge: #b9c2cd;
+  --myth-bg: #fbf7ef;
+}
