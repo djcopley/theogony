@@ -12,6 +12,7 @@ import {
   PROJECTIONS,
   beliefsProjection,
   divergenceProjection,
+  foldState,
   projectAt,
   trustProjection,
   worldProjection,
@@ -41,9 +42,10 @@ describe('projectAt (Spec §A4.2)', () => {
     promptDir = mkdtempSync(join(tmpdir(), 'theogony-proj-'));
     scenario = goldenScenario();
     runId = scenario.id;
-    // 20 ticks: exactly enough to cross the machine's snapshot cadence (writes at tick 19) once,
-    // so both the "no snapshot yet" and "resume from snapshot" paths of projectAt get exercised.
-    await runGolden(repo, promptDir, 20);
+    // 45 ticks: crosses the machine's 20-tick snapshot cadence TWICE (snapshots written at ticks
+    // 19 and 39), so the property test below exercises resuming from a first-generation snapshot,
+    // a second-generation snapshot, AND the pre-snapshot from-scratch path, all in one run.
+    await runGolden(repo, promptDir, 45);
     branch = `${runId}-root`;
   });
 
@@ -52,27 +54,37 @@ describe('projectAt (Spec §A4.2)', () => {
     rmSync(promptDir, { recursive: true, force: true });
   });
 
-  it('writes world/trust/worship snapshots at the cadence tick (19), not before', () => {
+  it('writes world/trust/worship snapshots at each cadence tick (19, then 39 — two generations), not before', () => {
     expect(repo.getSnapshot(runId, branch, 'world', 18)).toBeNull();
     expect(repo.getSnapshot(runId, branch, 'trust', 18)).toBeNull();
     expect(repo.getSnapshot(runId, branch, 'worship', 18)).toBeNull();
 
-    const worldSnap = repo.getSnapshot(runId, branch, 'world', 19);
-    const trustSnap = repo.getSnapshot(runId, branch, 'trust', 19);
-    const worshipSnap = repo.getSnapshot(runId, branch, 'worship', 19);
-    expect(worldSnap?.tick).toBe(19);
-    expect(trustSnap?.tick).toBe(19);
-    expect(worshipSnap?.tick).toBe(19);
+    for (const tick of [19, 39]) {
+      const worldSnap = repo.getSnapshot(runId, branch, 'world', tick);
+      const trustSnap = repo.getSnapshot(runId, branch, 'trust', tick);
+      const worshipSnap = repo.getSnapshot(runId, branch, 'worship', tick);
+      expect(worldSnap?.tick).toBe(tick);
+      expect(trustSnap?.tick).toBe(tick);
+      expect(worshipSnap?.tick).toBe(tick);
+    }
+
+    // A read at tick 39 must pick up the SECOND generation snapshot (tick 39), not fall back to
+    // the first (tick 19) — getSnapshot's "latest at or before" contract, exercised directly.
+    expect(repo.getSnapshot(runId, branch, 'world', 39)?.tick).toBe(39);
   });
 
   it('does not write a beliefs or divergence snapshot (non-snapshottable)', () => {
-    expect(repo.getSnapshot(runId, branch, 'beliefs', 19)).toBeNull();
-    expect(repo.getSnapshot(runId, branch, 'divergence', 19)).toBeNull();
+    for (const tick of [19, 39]) {
+      expect(repo.getSnapshot(runId, branch, 'beliefs', tick)).toBeNull();
+      expect(repo.getSnapshot(runId, branch, 'divergence', tick)).toBeNull();
+    }
   });
 
-  it('world/trust/worship: snapshot-accelerated projectAt equals a from-scratch fold, property test over random ticks', () => {
+  it('world/trust/worship: snapshot-accelerated projectAt equals a from-scratch fold, property ' +
+    'test over fold points sampled across [0, 45] — crossing both the tick-19 and tick-39 ' +
+    'snapshot generations, plus the pre-snapshot range', () => {
     fc.assert(
-      fc.property(fc.integer({ min: 0, max: 19 }), (tick) => {
+      fc.property(fc.integer({ min: 0, max: 45 }), (tick) => {
         const events = repo.readBranch(runId, branch, tick);
 
         const worldAccel = projectAt(repo, scenario, runId, branch, tick, worldProjection);
@@ -90,9 +102,9 @@ describe('projectAt (Spec §A4.2)', () => {
     );
   });
 
-  it('beliefs/divergence: projectAt (no fold — always from scratch) matches project() directly', () => {
+  it('beliefs/divergence: projectAt (no fold — always from scratch) matches project() directly, across [0, 45]', () => {
     fc.assert(
-      fc.property(fc.integer({ min: 0, max: 19 }), (tick) => {
+      fc.property(fc.integer({ min: 0, max: 45 }), (tick) => {
         const events = repo.readBranch(runId, branch, tick);
         expect(projectAt(repo, scenario, runId, branch, tick, beliefsProjection)).toEqual(
           beliefsProjection.project(scenario, events),
@@ -108,6 +120,17 @@ describe('projectAt (Spec §A4.2)', () => {
     const trust = projectAt(repo, scenario, runId, branch, 19, trustProjection);
     const seed = loadScenario(TRIAD_PATH).trust;
     expect(trust.trust).not.toEqual(seed);
+  });
+});
+
+describe('foldState (Spec §A4.2)', () => {
+  it('throws a descriptive error for a projection with no resumable fold', () => {
+    expect(() => foldState(beliefsProjection, goldenScenario(), [])).toThrow(
+      "projection 'beliefs' has no resumable fold (no init/fold)",
+    );
+    expect(() => foldState(divergenceProjection, goldenScenario(), [])).toThrow(
+      "projection 'divergence' has no resumable fold (no init/fold)",
+    );
   });
 });
 
