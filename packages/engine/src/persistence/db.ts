@@ -80,6 +80,20 @@ CREATE TABLE IF NOT EXISTS tick_state (
   phase TEXT NOT NULL,
   PRIMARY KEY (run_id, branch_id)
 );
+
+-- Task 12 (small T3 amendment, additive migration): narration is stored in its own table,
+-- never as an event — the golden event-log fixture stays untouched regardless of whether/when
+-- narration lands. Keyed (run_id, branch_id, tick); idempotent (INSERT OR REPLACE) so a
+-- retried/backfilled narration for the same tick simply replaces the prior row.
+CREATE TABLE IF NOT EXISTS narrations (
+  run_id TEXT NOT NULL,
+  branch_id TEXT NOT NULL,
+  tick INTEGER NOT NULL,
+  title TEXT NOT NULL,
+  prose TEXT NOT NULL,
+  event_seqs TEXT NOT NULL,
+  PRIMARY KEY (run_id, branch_id, tick)
+);
 `;
 
 /**

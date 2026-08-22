@@ -2,6 +2,7 @@ import type {
   AgentId,
   BranchId,
   ModelProvider,
+  NewEvent,
   RNG,
   RunId,
   Scenario,
@@ -64,6 +65,15 @@ export interface Engine {
   fork(atTick: number, name: string): BranchId;
   /** Fires after each phase's events append. Returns an unsubscribe function. */
   onEvents(cb: (events: SimEvent[]) => void): () => void;
+  /**
+   * Task 12 (Spec §A8): appends operator-intervention events (built by
+   * `interventions.ts`'s pure event builders) on the current branch, at `tick` (defaults to the
+   * branch's current persisted tick — 0 if the run hasn't started). Routes through the same
+   * `repo.appendEvents` + `onEvents` notification path as tick events, so WS subscribers see
+   * interventions exactly like any other event batch. Returns the appended `SimEvent`s (with
+   * `runId`/`branchId`/`tick`/`seq` stamped).
+   */
+  intervene(events: NewEvent[], tick?: number): SimEvent[];
 }
 
 const ROOT_BRANCH_NAME = 'root';
@@ -211,6 +221,21 @@ export function createEngine(deps: EngineDeps): Engine {
       return () => {
         listeners.delete(cb);
       };
+    },
+
+    intervene(events: NewEvent[], tick?: number): SimEvent[] {
+      const targetTick = tick ?? repo.getPhase(runId, branch)?.tick ?? 0;
+      const existingCount = repo.readTick(runId, branch, targetTick).length;
+      const stamped: SimEvent[] = events.map((e, i) => ({
+        ...e,
+        runId,
+        branchId: branch,
+        tick: targetTick,
+        seq: existingCount + i,
+      }));
+      repo.appendEvents(stamped);
+      notify(stamped);
+      return stamped;
     },
   };
 }

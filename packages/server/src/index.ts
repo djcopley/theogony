@@ -1,6 +1,47 @@
-import { ENGINE_PACKAGE_NAME } from '@theogony/engine';
+import { createServer } from 'node:http';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { assertNoApiKey } from '@theogony/engine';
+import { createHttpApp } from './http.js';
+import { RunManager } from './runs.js';
+import { attachWs } from './ws.js';
 
-/** Placeholder export proving the @theogony/server package builds against @theogony/engine. */
-export const SERVER_PACKAGE_NAME = '@theogony/server';
+// Spec §A2.1: this MUST run before anything else touches the process environment or boots a
+// provider — see `assertNoApiKey`'s doc comment (`@theogony/engine/providers/registry.ts`).
+assertNoApiKey(process.env);
 
-export const SERVER_DEPENDS_ON = ENGINE_PACKAGE_NAME;
+const REPO_ROOT = fileURLToPath(new URL('../../../', import.meta.url));
+const PORT = Number(process.env.THEOGONY_PORT ?? 8080);
+
+export function boot(): ReturnType<typeof createServer> {
+  const runManager = new RunManager({
+    runsDir: join(REPO_ROOT, 'runs'),
+    promptDir: join(REPO_ROOT, 'runs', 'prompts'),
+    scenariosDir: join(REPO_ROOT, 'scenarios'),
+  });
+
+  const consoleDistDir = join(REPO_ROOT, 'packages', 'console', 'dist');
+
+  const app = createHttpApp({
+    runManager,
+    promptDir: join(REPO_ROOT, 'runs', 'prompts'),
+    scenariosDir: join(REPO_ROOT, 'scenarios'),
+    fateCardsPath: join(REPO_ROOT, 'scenarios', 'fate-cards.json'),
+    consoleDistDir,
+  });
+
+  const server = createServer(app);
+  attachWs(server, runManager);
+
+  server.listen(PORT, () => {
+    console.log(`theogony server listening on :${PORT}`);
+  });
+
+  return server;
+}
+
+// Only boot when run directly (not when imported for tests).
+const isMain = process.argv[1] === fileURLToPath(import.meta.url);
+if (isMain) {
+  boot();
+}

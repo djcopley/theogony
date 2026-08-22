@@ -77,7 +77,22 @@ export interface Repository {
   recordModelCall(row: Omit<ModelCallRow, 'id'>): void;
   listModelCalls(runId: RunId, branch: BranchId, tick?: number): ModelCallRow[];
   totalTokens(runId: RunId): number;
+  /** Task 12: idempotent (INSERT OR REPLACE) upsert of one tick's narration, keyed
+   * (runId, branchId, tick). */
+  saveNarration(row: NarrationRow): void;
+  /** Narrations for `branch` with `tick` in `[fromTick, toTick]`, ordered by tick ascending. */
+  listNarration(runId: RunId, branch: BranchId, fromTick: number, toTick: number): NarrationRow[];
   close(): void;
+}
+
+/** One tick's narration (Task 12): stored in the `narrations` TABLE only, never as an event. */
+export interface NarrationRow {
+  runId: RunId;
+  branchId: BranchId;
+  tick: number;
+  title: string;
+  prose: string;
+  eventSeqs: number[];
 }
 
 // --- Raw row shapes, one per SQL column, as better-sqlite3 hands them back. ---
@@ -217,6 +232,8 @@ class SqliteRepository implements Repository {
     listModelCalls: Statement;
     listModelCallsAtTick: Statement;
     totalTokens: Statement;
+    upsertNarration: Statement;
+    listNarration: Statement;
   };
 
   constructor(dbPath: string | ':memory:') {
@@ -275,6 +292,16 @@ class SqliteRepository implements Repository {
       ),
       totalTokens: this.db.prepare(
         'SELECT COALESCE(SUM(input_tokens + output_tokens), 0) as total FROM model_calls WHERE run_id = ?',
+      ),
+      upsertNarration: this.db.prepare(
+        `INSERT INTO narrations (run_id, branch_id, tick, title, prose, event_seqs)
+         VALUES (@runId, @branchId, @tick, @title, @prose, @eventSeqs)
+         ON CONFLICT (run_id, branch_id, tick) DO UPDATE SET
+           title = excluded.title, prose = excluded.prose, event_seqs = excluded.event_seqs`,
+      ),
+      listNarration: this.db.prepare(
+        `SELECT * FROM narrations WHERE run_id = ? AND branch_id = ? AND tick >= ? AND tick <= ?
+         ORDER BY tick ASC`,
       ),
     };
   }
@@ -483,6 +510,36 @@ class SqliteRepository implements Repository {
   totalTokens(runId: RunId): number {
     const row = this.stmts.totalTokens.get(runId) as { total: number };
     return row.total;
+  }
+
+  saveNarration(row: NarrationRow): void {
+    this.stmts.upsertNarration.run({
+      runId: row.runId,
+      branchId: row.branchId,
+      tick: row.tick,
+      title: row.title,
+      prose: row.prose,
+      eventSeqs: JSON.stringify(row.eventSeqs),
+    });
+  }
+
+  listNarration(runId: RunId, branch: BranchId, fromTick: number, toTick: number): NarrationRow[] {
+    const rows = this.stmts.listNarration.all(runId, branch, fromTick, toTick) as {
+      run_id: string;
+      branch_id: string;
+      tick: number;
+      title: string;
+      prose: string;
+      event_seqs: string;
+    }[];
+    return rows.map((r) => ({
+      runId: r.run_id,
+      branchId: r.branch_id,
+      tick: r.tick,
+      title: r.title,
+      prose: r.prose,
+      eventSeqs: JSON.parse(r.event_seqs) as number[],
+    }));
   }
 
   close(): void {

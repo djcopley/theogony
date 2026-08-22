@@ -14,10 +14,10 @@
     "format": "biome format --write .",
     "test": "vitest run --project theogony",
     "test:live": "vitest run --project live",
-    "dev": "echo not-yet",
-    "build": "echo not-yet",
-    "start": "echo not-yet",
-    "sim": "echo not-yet",
+    "dev": "tsx watch packages/server/src/index.ts",
+    "build": "tsc --build",
+    "start": "node packages/server/dist/index.js",
+    "sim": "tsx packages/server/src/sim.ts",
     "prepare": "husky"
   },
   "devDependencies": {

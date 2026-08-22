@@ -16,3 +16,6 @@ export * from './content/load.js';
 export * from './assemble/assembler.js';
 export * from './assemble/render.js';
 export * from './projections/registry.js';
+export * from './mortals/fate.js';
+export * from './interventions.js';
+export * from './narrate/narrator.js';
