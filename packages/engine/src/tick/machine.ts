@@ -21,7 +21,8 @@ import { TICK_PHASES, projectWorld } from '@theogony/core';
 import pLimit from 'p-limit';
 import { reflectAgentTag } from '../assemble/assembler.js';
 import type { Logger } from '../log.js';
-import type { Repository } from '../persistence/index.js';
+import type { Repository, StalledCause } from '../persistence/index.js';
+import { classifyError } from '../providers/retry.js';
 import type { AttentionAgent } from './select.js';
 import { selectAttention } from './select.js';
 
@@ -84,6 +85,10 @@ export type AssemblerFn = (agentId: AgentId, tick: number) => ModelRequest;
 
 export interface MachineDeps {
   repo: Repository;
+  /** Every thinking-phase call (`runDeclareStep`/`runReflectionStep`) goes through this
+   * provider as-is; `createEngine` (Task 9) wraps the real provider in `withRetry` before
+   * constructing the machine, so a rejection reaching this deps.provider has already
+   * exhausted its retry budget — the machine only needs to classify and persist it. */
   provider: ModelProvider;
   rng: RNG;
   logger: Logger;
@@ -120,6 +125,7 @@ export class TickMachine {
 
   async step(branch: BranchId): Promise<void> {
     const { repo, runId } = this.deps;
+    this.resumeIfPossible();
     const persisted = repo.getPhase(runId, branch);
 
     let tick: number;
@@ -143,7 +149,74 @@ export class TickMachine {
     for (const phase of phases) {
       this.ensurePhaseTransition(branch, tick, phase, allocSeq);
       await this.runPhaseBody(branch, tick, phase, allocSeq);
+      // Budget pause (Task 9, Spec §A2.4): a 'thinking' phase call that pushed
+      // repo.totalTokens(runId) to/over the run's tokenCeiling marks the run 'paused' with
+      // cause 'cost-ceiling' (see isBudgetExceeded/pauseForBudget). Stop advancing the phase
+      // sequence right there — the persisted phase (already set by ensurePhaseTransition above)
+      // stays exactly where it is, so a later step() call resumes mid-tick once the ceiling is
+      // raised (via resumeIfPossible, below).
+      if (repo.getRun(runId)?.status === 'paused') {
+        return;
+      }
     }
+  }
+
+  /**
+   * Optimistic resume check (Task 9, Spec §A2.3/§A2.4), run once at the top of every `step()`:
+   *  - 'stalled' (exhausted-retry auth/quota/model-error): reset to 'active' unconditionally.
+   *    The caller only calls step() again after believing the underlying cause is fixed (e.g.
+   *    having swapped in a working provider); if the very next attempt fails again, the
+   *    thinking-phase catch handler below re-marks the run 'stalled' with the fresh cause
+   *    before step() rejects, so status() never lies about an attempt that just failed.
+   *  - 'paused' with cause 'cost-ceiling': reset to 'active' only once the ceiling has actually
+   *    been raised (or cleared) above the run's current total token spend; otherwise leave it
+   *    paused so a step() call made without raising the ceiling stays a resumable no-op instead
+   *    of letting more agents' declare calls start.
+   */
+  private resumeIfPossible(): void {
+    const { repo, runId } = this.deps;
+    const run = repo.getRun(runId);
+    if (!run) {
+      return;
+    }
+    if (run.status === 'stalled') {
+      repo.setRunStatus(runId, 'active');
+      return;
+    }
+    if (run.status === 'paused' && run.stalledCause === 'cost-ceiling') {
+      const ceiling = run.tokenCeiling;
+      if (ceiling === null || repo.totalTokens(runId) < ceiling) {
+        repo.setRunStatus(runId, 'active');
+      }
+    }
+  }
+
+  /** Task 9, Spec §A2.4: true once the run's token ceiling (read from the run row, not the
+   * scenario, so a later API can PATCH it — Task 21) has been reached or passed. `null`
+   * ceiling means unlimited. */
+  private isBudgetExceeded(): boolean {
+    const { repo, runId } = this.deps;
+    const run = repo.getRun(runId);
+    const ceiling = run?.tokenCeiling ?? null;
+    return ceiling !== null && repo.totalTokens(runId) >= ceiling;
+  }
+
+  private pauseForBudget(): void {
+    const { repo, runId } = this.deps;
+    const run = repo.getRun(runId);
+    if (run && (run.status !== 'paused' || run.stalledCause !== 'cost-ceiling')) {
+      repo.setRunStatus(runId, 'paused', 'cost-ceiling');
+    }
+  }
+
+  /** Task 9, Spec §A2.3: maps a classified provider failure to the stall cause `status()`
+   * exposes. 'transient' lands here too — by the time a rejection reaches a thinking-phase
+   * catch handler, `withRetry` has already exhausted its retry budget for it, so there is
+   * nothing more automation can do; it is surfaced as a generic model-error stall rather than
+   * a distinct (and, to an operator, meaningless) 'transient' stall cause. */
+  private stallCauseFor(err: unknown): StalledCause {
+    const kind = classifyError(err);
+    return kind === 'auth' || kind === 'quota' ? kind : 'model-error';
   }
 
   private seedStatusFromPersisted(branch: BranchId, tick: number): void {
@@ -324,16 +397,28 @@ export class TickMachine {
     const results = await Promise.allSettled(
       toRun.map((agentId) =>
         limit(async () => {
+          // Budget gate (Task 9, Spec §A2.4): a prior call in this same batch may already have
+          // pushed the run over its token ceiling. This check runs immediately before starting
+          // THIS agent's call, so a queued-but-not-yet-started call never fires once the run is
+          // paused — the agent is left 'idle' (undeclared), which is exactly the state a resumed
+          // step() looks for via `toRun` above.
+          if (this.isBudgetExceeded()) {
+            this.pauseForBudget();
+            this.agentStatuses.set(agentId, { agent: agentId, state: 'idle' });
+            return;
+          }
           this.agentStatuses.set(agentId, { agent: agentId, state: 'thinking' });
 
           const req = assembler(agentId, tick);
           const start = now();
           let resp: ModelResponse | undefined;
           let callError: string | null = null;
+          let callErrCause: unknown = null;
           try {
             resp = await provider.complete(req);
           } catch (err) {
             callError = err instanceof Error ? err.message : String(err);
+            callErrCause = err;
           }
           const latencyMs = Math.max(0, Math.round(now() - start));
 
@@ -364,7 +449,17 @@ export class TickMachine {
 
           if (callError !== null) {
             this.agentStatuses.set(agentId, { agent: agentId, state: 'error', error: callError });
+            // Task 9, Spec §A2.3: withRetry has already exhausted its retry budget by the time
+            // this rejection reaches here, so the run stalls — resumable once the caller swaps
+            // in a working provider and calls step() again (resumeIfPossible, above).
+            repo.setRunStatus(runId, 'stalled', this.stallCauseFor(callErrCause));
             throw new Error(callError);
+          }
+
+          // Task 9, Spec §A2.4: re-check right after recording — THIS call's own token usage
+          // may be what tipped the run over the ceiling, and later-queued calls must see it.
+          if (this.isBudgetExceeded()) {
+            this.pauseForBudget();
           }
 
           const toolCalls = resp?.toolCalls ?? [];
@@ -449,15 +544,24 @@ export class TickMachine {
     const results = await Promise.allSettled(
       toReflect.map((agentId) =>
         limit(async () => {
+          // Budget gate (Task 9, Spec §A2.4): same reasoning as the declare step's gate above —
+          // a reflect call still costs tokens, so it must not start once the run is paused.
+          if (this.isBudgetExceeded()) {
+            this.pauseForBudget();
+            return;
+          }
+
           const tag = reflectAgentTag(agentId);
           const req = reflect(agentId, tick);
           const start = now();
           let resp: ModelResponse | undefined;
           let callError: string | null = null;
+          let callErrCause: unknown = null;
           try {
             resp = await provider.complete(req);
           } catch (err) {
             callError = err instanceof Error ? err.message : String(err);
+            callErrCause = err;
           }
           const latencyMs = Math.max(0, Math.round(now() - start));
 
@@ -487,7 +591,12 @@ export class TickMachine {
           });
 
           if (callError !== null) {
+            repo.setRunStatus(runId, 'stalled', this.stallCauseFor(callErrCause));
             throw new Error(callError);
+          }
+
+          if (this.isBudgetExceeded()) {
+            this.pauseForBudget();
           }
 
           // Fallback (no scripted reflection, or the model had nothing new to say): keep the

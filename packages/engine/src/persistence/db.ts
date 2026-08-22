@@ -11,7 +11,11 @@ CREATE TABLE IF NOT EXISTS runs (
   seed TEXT NOT NULL,
   config_json TEXT NOT NULL,
   status TEXT NOT NULL,
-  token_ceiling INTEGER
+  token_ceiling INTEGER,
+  -- Task 9 (Spec §A2.3/§A2.4): additive column, nullable. Set alongside status
+  -- 'stalled' ('auth' | 'quota' | 'model-error') or 'paused' ('cost-ceiling');
+  -- cleared (NULL) whenever status moves back to 'active'.
+  stalled_cause TEXT
 );
 
 CREATE TABLE IF NOT EXISTS branches (

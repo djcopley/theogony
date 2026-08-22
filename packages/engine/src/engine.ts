@@ -12,7 +12,9 @@ import type {
 } from '@theogony/core';
 import { createAssembler, createReflectRequestBuilder } from './assemble/assembler.js';
 import type { Logger } from './log.js';
-import type { Repository, RunRow } from './persistence/index.js';
+import type { Repository, RunRow, StalledCause } from './persistence/index.js';
+import type { RetryPolicy } from './providers/retry.js';
+import { DEFAULT_RETRY_POLICY, withRetry } from './providers/retry.js';
 import { resolveTick } from './resolve/resolver.js';
 import type { AgentTickStatus, AssemblerFn, Resolver } from './tick/machine.js';
 import { TickMachine } from './tick/machine.js';
@@ -34,6 +36,12 @@ export interface EngineDeps {
   promptDir: string;
   /** Defaults to the real deterministic `resolveTick`; overridable for tests. */
   resolver?: Resolver;
+  /** Task 9: retry policy the thinking phase's provider is wrapped with (`withRetry`).
+   * Defaults to `DEFAULT_RETRY_POLICY` ({attempts: 4, baseMs: 500, maxMs: 8000}). */
+  retryPolicy?: RetryPolicy;
+  /** Task 9: injectable sleep for `withRetry`'s backoff, so tests can run instantly. Defaults
+   * to a real `setTimeout`-based sleep. */
+  retrySleep?: (ms: number) => Promise<void>;
 }
 
 export interface Engine {
@@ -44,6 +52,7 @@ export interface Engine {
     tick: number;
     phase: TickPhase;
     runStatus: RunRow['status'];
+    stalledCause?: StalledCause;
     agents: AgentTickStatus[];
   };
   /** Runs exactly one tick to 'narrated' (narration itself is async, Task 12). */
@@ -115,9 +124,20 @@ export function createEngine(deps: EngineDeps): Engine {
     }
   };
 
+  // Task 9, Spec §A2.3: every thinking-phase call goes through this retry wrapper, not the raw
+  // provider — transient failures (timeout/network/5xx/overloaded/plain-429) get automatic
+  // exponential backoff; auth/quota/other failures pass straight through so the machine can mark
+  // the run 'stalled' with the right cause.
+  const retryingProvider = withRetry(
+    deps.provider,
+    deps.retryPolicy ?? DEFAULT_RETRY_POLICY,
+    deps.logger,
+    deps.retrySleep,
+  );
+
   const machine = new TickMachine({
     repo,
-    provider: deps.provider,
+    provider: retryingProvider,
     rng: deps.rng,
     logger: deps.logger,
     scenario,
@@ -144,10 +164,12 @@ export function createEngine(deps: EngineDeps): Engine {
 
     status() {
       const persisted = repo.getPhase(runId, branch);
+      const run = repo.getRun(runId);
       return {
         tick: persisted?.tick ?? 0,
         phase: persisted?.phase ?? 'assembling',
-        runStatus: repo.getRun(runId)?.status ?? 'active',
+        runStatus: run?.status ?? 'active',
+        ...(run?.stalledCause ? { stalledCause: run.stalledCause } : {}),
         agents: machine.statuses(),
       };
     },

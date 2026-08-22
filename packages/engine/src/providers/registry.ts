@@ -1,17 +1,21 @@
 import type { ModelProvider, RNG } from '@theogony/core';
+import { createApiKeyProvider } from './apikey.js';
 import { type StubScript, createStubProvider } from './stub.js';
+import { createSubscriptionProvider } from './subscription.js';
 
 export type ProviderKind = 'subscription' | 'apikey' | 'stub';
 
 export interface ProviderConfig {
   kind: ProviderKind;
   stubScript?: StubScript;
+  /** 'subscription'/'apikey' only: maps a `Persona.modelTier` string to a real Claude model id. */
+  modelMap?: Record<string, string>;
+  /** 'apikey' only: passed straight through to `createApiKeyProvider` — NEVER read from
+   * `process.env.ANTHROPIC_API_KEY` here or by any caller of this function (Spec §A2.1). */
+  apiKey?: string;
 }
 
-/**
- * Builds a ModelProvider for the given config.
- * 'subscription' and 'apikey' are not implemented until Task 9 (real Anthropic providers).
- */
+/** Builds a ModelProvider for the given config (Task 9: real subscription/apikey providers). */
 export function createProvider(cfg: ProviderConfig, rng: RNG): ModelProvider {
   switch (cfg.kind) {
     case 'stub': {
@@ -19,9 +23,12 @@ export function createProvider(cfg: ProviderConfig, rng: RNG): ModelProvider {
       return createStubProvider(script, rng);
     }
     case 'subscription':
-      throw new Error('not implemented: subscription provider (Task 9)');
+      return createSubscriptionProvider({ modelMap: cfg.modelMap ?? {} });
     case 'apikey':
-      throw new Error('not implemented: apikey provider (Task 9)');
+      if (!cfg.apiKey) {
+        throw new Error("createProvider: kind 'apikey' requires opts.apiKey");
+      }
+      return createApiKeyProvider({ apiKey: cfg.apiKey, modelMap: cfg.modelMap ?? {} });
   }
 }
 

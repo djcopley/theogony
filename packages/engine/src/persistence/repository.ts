@@ -3,6 +3,10 @@ import type { AgentId, BranchId, RunId, SimEvent, TickPhase } from '@theogony/co
 import type { Database, Statement } from 'better-sqlite3';
 import { openDb } from './db.js';
 
+/** Persisted cause of a non-'active' run status (Task 9, Spec §A2.3/§A2.4). Additive
+ * `stalled_cause` column: NULL whenever `status` is 'active' or 'complete'. */
+export type StalledCause = 'auth' | 'quota' | 'model-error' | 'cost-ceiling';
+
 export interface RunRow {
   id: RunId;
   createdAtTick: 0;
@@ -12,6 +16,7 @@ export interface RunRow {
   configJson: string;
   status: 'active' | 'paused' | 'stalled' | 'complete';
   tokenCeiling: number | null;
+  stalledCause: StalledCause | null;
 }
 
 export interface BranchRow {
@@ -39,9 +44,13 @@ export interface ModelCallRow {
 }
 
 export interface Repository {
-  createRun(row: Omit<RunRow, 'status'>): void;
+  createRun(row: Omit<RunRow, 'status' | 'stalledCause'>): void;
   getRun(id: RunId): RunRow | null;
-  setRunStatus(id: RunId, status: RunRow['status']): void;
+  /** `cause` defaults to `null` (i.e. `setRunStatus(id, 'active')` clears any prior cause). */
+  setRunStatus(id: RunId, status: RunRow['status'], cause?: StalledCause | null): void;
+  /** Task 9: additive setter so a later API (Task 21) can PATCH the ceiling the engine reads
+   * from the run row. `null` disables the ceiling. */
+  setTokenCeiling(id: RunId, tokenCeiling: number | null): void;
   /** root branch: parentBranchId null, forkTick 0 */
   createBranch(row: BranchRow): void;
   listBranches(runId: RunId): BranchRow[];
@@ -81,6 +90,7 @@ interface RunRowRaw {
   config_json: string;
   status: string;
   token_ceiling: number | null;
+  stalled_cause: string | null;
 }
 
 interface BranchRowRaw {
@@ -130,6 +140,7 @@ function toRunRow(r: RunRowRaw): RunRow {
     configJson: r.config_json,
     status: r.status as RunRow['status'],
     tokenCeiling: r.token_ceiling,
+    stalledCause: r.stalled_cause as RunRow['stalledCause'],
   };
 }
 
@@ -190,6 +201,7 @@ class SqliteRepository implements Repository {
     insertRun: Statement;
     getRun: Statement;
     setRunStatus: Statement;
+    setTokenCeiling: Statement;
     insertBranch: Statement;
     listBranches: Statement;
     getBranch: Statement;
@@ -211,11 +223,12 @@ class SqliteRepository implements Repository {
     this.db = openDb(dbPath);
     this.stmts = {
       insertRun: this.db.prepare(
-        `INSERT INTO runs (id, created_at_tick, scenario_id, seed, config_json, status, token_ceiling)
-         VALUES (@id, @createdAtTick, @scenarioId, @seed, @configJson, @status, @tokenCeiling)`,
+        `INSERT INTO runs (id, created_at_tick, scenario_id, seed, config_json, status, token_ceiling, stalled_cause)
+         VALUES (@id, @createdAtTick, @scenarioId, @seed, @configJson, @status, @tokenCeiling, NULL)`,
       ),
       getRun: this.db.prepare('SELECT * FROM runs WHERE id = ?'),
-      setRunStatus: this.db.prepare('UPDATE runs SET status = ? WHERE id = ?'),
+      setRunStatus: this.db.prepare('UPDATE runs SET status = ?, stalled_cause = ? WHERE id = ?'),
+      setTokenCeiling: this.db.prepare('UPDATE runs SET token_ceiling = ? WHERE id = ?'),
       insertBranch: this.db.prepare(
         `INSERT INTO branches (id, run_id, parent_branch_id, fork_tick, name)
          VALUES (@id, @runId, @parentBranchId, @forkTick, @name)`,
@@ -266,7 +279,7 @@ class SqliteRepository implements Repository {
     };
   }
 
-  createRun(row: Omit<RunRow, 'status'>): void {
+  createRun(row: Omit<RunRow, 'status' | 'stalledCause'>): void {
     this.stmts.insertRun.run({
       id: row.id,
       createdAtTick: row.createdAtTick,
@@ -283,8 +296,12 @@ class SqliteRepository implements Repository {
     return row ? toRunRow(row) : null;
   }
 
-  setRunStatus(id: RunId, status: RunRow['status']): void {
-    this.stmts.setRunStatus.run(status, id);
+  setRunStatus(id: RunId, status: RunRow['status'], cause: StalledCause | null = null): void {
+    this.stmts.setRunStatus.run(status, cause, id);
+  }
+
+  setTokenCeiling(id: RunId, tokenCeiling: number | null): void {
+    this.stmts.setTokenCeiling.run(tokenCeiling, id);
   }
 
   createBranch(row: BranchRow): void {

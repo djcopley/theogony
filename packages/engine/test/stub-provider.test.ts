@@ -175,14 +175,16 @@ describe('registry: createProvider', () => {
     expect(resp.toolCalls).toEqual([]);
   });
 
-  it('throws "not implemented" for subscription kind', () => {
-    expect(() => createProvider({ kind: 'subscription' }, createRng('seed'))).toThrow(
-      /not implemented/i,
-    );
+  // Task 9: 'subscription'/'apikey' build real providers now (see test/providers.test.ts for
+  // the fuller coverage — kind-only, since neither provider's complete() may hit the network
+  // in a unit test).
+  it("builds a 'subscription' provider (kind only — no network in a unit test)", () => {
+    const provider = createProvider({ kind: 'subscription' }, createRng('seed'));
+    expect(provider.kind).toBe('subscription');
   });
 
-  it('throws "not implemented" for apikey kind', () => {
-    expect(() => createProvider({ kind: 'apikey' }, createRng('seed'))).toThrow(/not implemented/i);
+  it("'apikey' requires an explicit apiKey — never falls back to an env var", () => {
+    expect(() => createProvider({ kind: 'apikey' }, createRng('seed'))).toThrow(/apiKey/);
   });
 });
 
