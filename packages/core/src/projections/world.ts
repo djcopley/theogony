@@ -116,17 +116,29 @@ export function foldWorld(state: WorldState, ev: SimEvent): WorldState {
       return next;
     }
 
-    // Best-effort shape ahead of the mortal sim (Task 11): a worship-share delta for one god
-    // at one location.
+    // Task 10, real shape (see MortalWorshipPayloadSchema, core/events.ts): a full replacement
+    // of the location's post-drift worship distribution, not an incremental per-god delta —
+    // corrects the speculative shape carried ahead of this task.
     case 'mortal.worship': {
-      const payload = ev.payload as { location: string; agent: string; delta: number };
+      const payload = ev.payload as { location: string; worship: Record<string, number> };
       const loc = next.locations[payload.location];
       if (loc) {
-        const worship = {
-          ...loc.worship,
-          [payload.agent]: (loc.worship[payload.agent] ?? 0) + payload.delta,
+        next.locations = {
+          ...next.locations,
+          [payload.location]: { ...loc, worship: { ...payload.worship } },
         };
-        next.locations = { ...next.locations, [payload.location]: { ...loc, worship } };
+      }
+      return next;
+    }
+
+    // Task 10 (see MortalPopulationPayloadSchema, core/events.ts): an absolute population delta
+    // at one location — baseline growth every tick, or a fate card's populationPct delta.
+    case 'mortal.population': {
+      const payload = ev.payload as { location: string; delta: number };
+      const loc = next.locations[payload.location];
+      if (loc) {
+        const population = Math.max(0, loc.population + payload.delta);
+        next.locations = { ...next.locations, [payload.location]: { ...loc, population } };
       }
       return next;
     }
@@ -171,18 +183,9 @@ export function foldWorld(state: WorldState, ev: SimEvent): WorldState {
       return next;
     }
 
-    // Best-effort shape ahead of fate cards (Task 10): a proportional population change at
-    // one location.
-    case 'fate.applied': {
-      const payload = ev.payload as { location: string; populationPct?: number };
-      const loc = next.locations[payload.location];
-      if (loc && typeof payload.populationPct === 'number') {
-        const population = Math.max(0, Math.round(loc.population * (1 + payload.populationPct)));
-        next.locations = { ...next.locations, [payload.location]: { ...loc, population } };
-      }
-      return next;
-    }
-
+    // 'fate.applied' (speculative, pre-Task-10) is deleted: the real contract has `fate.struck`
+    // (a marker event only — no location state to fold) plus the card's deltas expressed as
+    // ordinary `mortal.population`/`mortal.worship` events, both already folded above.
     default:
       return next;
   }

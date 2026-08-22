@@ -70,9 +70,20 @@ describe('triad.json: full engine integration', () => {
     const resolveTick0Rng = createRng(scenario.seed).fork('resolve:0');
     const smiteDamage = 5 + resolveTick0Rng.int(6);
 
+    // Task 10: thebes (population 1000) now runs the mortal sim every tick. Tick 0: poseidon is
+    // still at olympus during tick 0's mortals phase (his `travel` doesn't resolve until tick 1),
+    // so nobody is present/acting at thebes — no worship forms, no worship income. Tick 1:
+    // poseidon's travel resolves before the mortals phase runs, so he's present at thebes for
+    // tick 1's mortals phase onward; being the only god ever worshiped there, his drifted share
+    // is 1.0 (normalize's single-entrant case) for both tick 1 and tick 2. Population grows 1%/
+    // tick (no `fertility` property on thebes, so the multiplier is 1): 1000 -> 1010 (tick 0) ->
+    // 1020 (tick 1) -> 1030 (tick 2); worship->power uses each tick's own post-growth population,
+    // so poseidon gains floor(1.0*1020/500)=2 at tick 1 and floor(1.0*1030/500)=2 at tick 2.
+    const thebesWorshipIncome = 2 + 2;
+
     expect(world.agents.zeus).toMatchObject({ power: 100 - 10, location: 'olympus', alive: true });
     expect(world.agents.poseidon).toMatchObject({
-      power: 90 - smiteDamage - 1,
+      power: 90 - smiteDamage - 1 + thebesWorshipIncome,
       location: 'thebes',
       alive: true,
     });

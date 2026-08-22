@@ -150,3 +150,40 @@ export const MessageSentPayloadSchema = z
   })
   .strict();
 export type MessageSentPayload = z.infer<typeof MessageSentPayloadSchema>;
+
+/**
+ * Mortal sim (Task 10, Spec §B3.7): a location's full post-drift worship distribution — a
+ * replacement of the location's `worship` map, not an incremental per-god delta (the speculative
+ * shape `foldWorld` carried ahead of this task assumed incremental deltas; this is the real
+ * contract, chosen because `stepMortals` always recomputes the whole region's shares together via
+ * `normalize`, so shipping the full map is both simpler to fold and avoids float drift from
+ * repeated partial updates).
+ */
+export const MortalWorshipPayloadSchema = z
+  .object({
+    location: z.string(),
+    worship: z.record(z.string(), z.number()),
+  })
+  .strict();
+export type MortalWorshipPayload = z.infer<typeof MortalWorshipPayloadSchema>;
+
+/** Mortal sim (Task 10): a location's population change this tick (baseline growth, or a fate
+ * card's populationPct delta) as an absolute integer `delta`, not a percentage. */
+export const MortalPopulationPayloadSchema = z
+  .object({
+    location: z.string(),
+    delta: z.number(),
+  })
+  .strict();
+export type MortalPopulationPayload = z.infer<typeof MortalPopulationPayloadSchema>;
+
+/** A fate card was applied (Task 10, Spec §B3.7). `card` is the `FateCard.id`; `intervention` on
+ * the enclosing event distinguishes an operator-invoked strike (Task 12) from a
+ * trigger-condition-invoked one. */
+export const FateStruckPayloadSchema = z
+  .object({
+    card: z.string(),
+    name: z.string(),
+  })
+  .strict();
+export type FateStruckPayload = z.infer<typeof FateStruckPayloadSchema>;

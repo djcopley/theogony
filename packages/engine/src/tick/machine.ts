@@ -21,6 +21,7 @@ import { TICK_PHASES, projectWorld } from '@theogony/core';
 import pLimit from 'p-limit';
 import { reflectAgentTag } from '../assemble/assembler.js';
 import type { Logger } from '../log.js';
+import { stepMortals } from '../mortals/sim.js';
 import type { Repository, StalledCause } from '../persistence/index.js';
 import { classifyError } from '../providers/retry.js';
 import type { AttentionAgent } from './select.js';
@@ -290,8 +291,7 @@ export class TickMachine {
         // Resolution events were appended during 'resolving'.
         return;
       case 'mortals':
-        // No-op until Task 11.
-        return;
+        return this.runMortals(branch, tick, allocSeq);
       case 'narrated':
         // Tick complete; the next step() call derives tick + 1 from this persisted phase.
         return;
@@ -677,6 +677,53 @@ export class TickMachine {
     // think phase consumed first (determinism, Spec §A5.1).
     const state = projectWorld(scenario, repo.readBranch(runId, branch, tick));
     const newEvents = resolver(state, pending, tools, rng.fork(`resolve:${tick}`));
+    if (newEvents.length === 0) {
+      return;
+    }
+    const events: SimEvent[] = newEvents.map((ne) => ({
+      ...ne,
+      runId,
+      branchId: branch,
+      tick,
+      seq: allocSeq(),
+    }));
+    repo.appendEvents(events);
+    this.deps.onEvents(events);
+  }
+
+  // --- mortals (Task 10) ------------------------------------------------------
+
+  /**
+   * Runs the deterministic mortal population/worship sim (`stepMortals`, `../mortals/sim.js`)
+   * once per tick, after resolution. Resume-safe: if any of this tick's own events already show
+   * the sim ran (a `mortal.population`/`mortal.worship` event, or a `power.changed` with
+   * `reason: 'worship'`), it is not re-run — re-running a already-applied tick would double the
+   * population growth and worship income for that tick. A tick that legitimately produces no
+   * mortal events (e.g. no location has `population > 0`, as in every non-`triad` fixture used
+   * elsewhere in this test suite) has no such marker either way, so re-entering this phase on
+   * resume is a harmless no-op recompute in that case — `stepMortals` is pure, so it returns `[]`
+   * again.
+   *
+   * Uses `rng.fork('mortals:${tick}')` — the same per-tick-forked-stream pattern `runResolving`
+   * uses for `resolve:${tick}` — so mortal-sim randomness (none consumed today; see `stepMortals`'s
+   * doc comment) would stay stable regardless of how much randomness the think/resolve phases
+   * consumed first.
+   */
+  private async runMortals(branch: BranchId, tick: number, allocSeq: () => number): Promise<void> {
+    const { repo, runId, scenario, rng } = this.deps;
+    const tickEvents = repo.readTick(runId, branch, tick);
+    const alreadyRan = tickEvents.some(
+      (e) =>
+        e.type === 'mortal.population' ||
+        e.type === 'mortal.worship' ||
+        (e.type === 'power.changed' && (e.payload as { reason?: string }).reason === 'worship'),
+    );
+    if (alreadyRan) {
+      return;
+    }
+
+    const state = projectWorld(scenario, repo.readBranch(runId, branch, tick));
+    const newEvents = stepMortals(state, tickEvents, rng.fork(`mortals:${tick}`));
     if (newEvents.length === 0) {
       return;
     }

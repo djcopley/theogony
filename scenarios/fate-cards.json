@@ -1,0 +1,30 @@
+[
+  {
+    "id": "famine",
+    "name": "Famine",
+    "description": "Crops fail across the affected regions, halving their population. Operator-invoked or triggered by a sustained population/fertility crisis (trigger evaluation is not wired by Task 10 — see the task report).",
+    "affectedLocations": ["thebes"],
+    "deltas": { "populationPct": -0.5 }
+  },
+  {
+    "id": "war",
+    "name": "War",
+    "description": "Armies march through the affected regions, killing a fifth of their people. Operator-invoked or triggered by sustained inter-faction hostility.",
+    "affectedLocations": ["thebes"],
+    "deltas": { "populationPct": -0.2 }
+  },
+  {
+    "id": "plague",
+    "name": "Plague",
+    "description": "Disease sweeps the affected regions: population falls and the surviving faithful's devotion scatters, unsettling existing worship shares. Operator-invoked or triggered by overcrowding.",
+    "affectedLocations": ["thebes"],
+    "deltas": { "populationPct": -0.2, "worshipPct": -0.3 }
+  },
+  {
+    "id": "hero-born",
+    "name": "Hero Born",
+    "description": "A mortal hero is born in the affected regions, deepening devotion to the gods already worshiped there. Operator-invoked or triggered by an oath fulfilled nearby.",
+    "affectedLocations": ["thebes"],
+    "deltas": { "worshipPct": 0.1 }
+  }
+]
