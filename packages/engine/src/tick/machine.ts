@@ -287,10 +287,17 @@ export class TickMachine {
       return;
     }
 
+    // min(maxConcurrentAgents, selected) per the brief; toRun.length <= selected.length, so on a
+    // resume (some already declared) this only ever tightens — never widens — that bound.
     const concurrency = Math.max(1, Math.min(scenario.maxConcurrentAgents, toRun.length));
     const limit = pLimit(concurrency);
 
-    await Promise.all(
+    // Promise.allSettled (not Promise.all): if one agent's call rejects, every other in-flight
+    // task must still be drained to completion before step() rethrows. Otherwise a caller that
+    // treats the rejection as fatal (closes/reopens the repo) could have a late-resolving
+    // sibling call repo.appendEvents/recordModelCall against an already-closed handle after
+    // step() has settled.
+    const results = await Promise.allSettled(
       toRun.map((agentId) =>
         limit(async () => {
           this.agentStatuses.set(agentId, { agent: agentId, state: 'thinking' });
@@ -362,6 +369,11 @@ export class TickMachine {
         }),
       ),
     );
+
+    const firstFailure = results.find((r): r is PromiseRejectedResult => r.status === 'rejected');
+    if (firstFailure) {
+      throw firstFailure.reason;
+    }
   }
 
   // --- resolving -------------------------------------------------------------

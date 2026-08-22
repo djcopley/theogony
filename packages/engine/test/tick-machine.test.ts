@@ -236,7 +236,7 @@ describe('tick machine', () => {
     expect(resolved[0]?.payload).toMatchObject({ outcome: 'failed', reason: 'no-resolver' });
   });
 
-  it('status() during thinking reports per-agent thinking/declared, driven manually', async () => {
+  it('status() during thinking reports per-agent thinking/declared/error, driven manually', async () => {
     const scenario = makeScenario(3, 8);
     const control = createControllableProvider();
     const engine = createEngine({
@@ -263,14 +263,107 @@ describe('tick machine', () => {
     expect(status.agents.find((a) => a.agent === 'zeus')?.state).toBe('declared');
     expect(status.agents.find((a) => a.agent === 'hera')?.state).toBe('thinking');
 
+    // Reject poseidon while hera is still pending: step() must not settle yet (the drain waits
+    // for hera too), so status() observably reports poseidon 'error' alongside hera 'thinking'.
+    control.reject('poseidon', new Error('boom'));
+    await flush();
+    status = engine.status();
+    expect(status.agents.find((a) => a.agent === 'poseidon')).toEqual({
+      agent: 'poseidon',
+      state: 'error',
+      error: 'boom',
+    });
+    expect(status.agents.find((a) => a.agent === 'hera')?.state).toBe('thinking');
+
     control.resolve('hera', { toolCalls: [] });
-    control.resolve('poseidon', { toolCalls: [{ name: 'noop', args: {} }] });
-    await stepPromise;
+    await expect(stepPromise).rejects.toThrow('boom');
 
     const finalStatus = engine.status();
-    expect(finalStatus.phase).toBe('narrated');
     expect(finalStatus.agents.find((a) => a.agent === 'hera')?.state).toBe('idle');
-    expect(finalStatus.agents.find((a) => a.agent === 'poseidon')?.state).toBe('declared');
+    expect(finalStatus.agents.find((a) => a.agent === 'poseidon')?.state).toBe('error');
+  });
+
+  it('drains in-flight thinking promises before step() rejects, so no late write ever touches a closed repo', async () => {
+    const scenario = makeScenario(3, 8);
+    const control = createControllableProvider();
+
+    let closed = false;
+    const writeOrder: string[] = [];
+    const guardedRepo = new Proxy(repo, {
+      get(target, prop, receiver) {
+        const orig = Reflect.get(target, prop, receiver);
+        if (typeof orig !== 'function') {
+          return orig;
+        }
+        if (prop === 'appendEvents') {
+          return (events: Parameters<Repository['appendEvents']>[0]) => {
+            if (closed) throw new Error('write to repo after close: appendEvents');
+            for (const e of events) {
+              writeOrder.push(`appendEvents:${e.type}:${e.actor ?? ''}`);
+            }
+            return (target.appendEvents as (e: typeof events) => void)(events);
+          };
+        }
+        if (prop === 'recordModelCall') {
+          return (row: Parameters<Repository['recordModelCall']>[0]) => {
+            if (closed) throw new Error('write to repo after close: recordModelCall');
+            writeOrder.push(`recordModelCall:${row.agent}`);
+            return (target.recordModelCall as (r: typeof row) => void)(row);
+          };
+        }
+        return (orig as (...args: unknown[]) => unknown).bind(target);
+      },
+    }) as Repository;
+
+    const unhandled: unknown[] = [];
+    const onUnhandled = (reason: unknown): void => {
+      unhandled.push(reason);
+    };
+    process.on('unhandledRejection', onUnhandled);
+
+    const engine = createEngine({
+      repo: guardedRepo,
+      provider: control.provider,
+      rng: createRng('s'),
+      logger: createLogger(() => {}),
+      scenario,
+      tools: TOOLS,
+      promptDir,
+    });
+
+    const stepPromise = engine.step();
+    let settled = false;
+    stepPromise.catch(() => {
+      settled = true;
+      writeOrder.push('step-rejected');
+    });
+
+    await flush();
+    control.reject('hera', new Error('boom'));
+    await flush();
+    // hera rejected but zeus/poseidon are still in flight: the drain means step() must not have
+    // settled yet (a bare Promise.all would have rejected here already).
+    expect(settled).toBe(false);
+
+    control.resolve('zeus', { toolCalls: [{ name: 'noop', args: {} }] });
+    control.resolve('poseidon', { toolCalls: [] });
+
+    await expect(stepPromise).rejects.toThrow('boom');
+    await flush();
+
+    // Simulate the dangerous caller pattern the finding described: treat the rejection as fatal
+    // and close the repo immediately after observing it.
+    closed = true;
+
+    process.off('unhandledRejection', onUnhandled);
+    expect(unhandled).toEqual([]);
+
+    // zeus's declaration was written strictly before step() settled — never dropped, and never
+    // attempted afterward.
+    const zeusDeclareIdx = writeOrder.findIndex((w) => w === 'appendEvents:action.declared:zeus');
+    const rejectedIdx = writeOrder.indexOf('step-rejected');
+    expect(zeusDeclareIdx).toBeGreaterThanOrEqual(0);
+    expect(zeusDeclareIdx).toBeLessThan(rejectedIdx);
   });
 });
 
