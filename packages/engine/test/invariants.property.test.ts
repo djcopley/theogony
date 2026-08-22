@@ -20,11 +20,11 @@ const AGENT_IDS = ['alpha', 'beta', 'gamma'] as const;
 const LOCATION_IDS = ['agora'] as const;
 const TOOL_NAMES = ['speak', 'travel', 'smite', 'bless', 'swear-oath', 'send-message'] as const;
 type ToolName = (typeof TOOL_NAMES)[number];
-const TICKS = 8;
+const TICKS = 20;
 
 /**
- * Deliberately LOW starting power (a `smite` already costs the caster 10): within 8 ticks of
- * mostly-random actions, some agent's power is very likely to be driven to/through 0 by
+ * Deliberately LOW starting power (a `smite` already costs the caster 10): within `TICKS`
+ * ticks of mostly-random actions, some agent's power is very likely to be driven to/through 0 by
  * `smite` damage, so invariant (a) (no negative power) actually gets exercised, not just
  * vacuously satisfied because nobody ever gets close to 0. Single, connectionless location
  * (`agora`) so `travel` always fails too — free extra failure-path coverage.
