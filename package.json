@@ -3,14 +3,35 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
+  "packageManager": "pnpm@10.15.0",
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
-    "build": "tsc",
-    "start": "node dist/index.js",
-    "dev": "tsx src/index.ts"
+    "check": "pnpm typecheck && pnpm lint && pnpm test",
+    "typecheck": "tsc --build",
+    "lint": "biome check .",
+    "format": "biome format --write .",
+    "test": "vitest run",
+    "test:live": "vitest run --dir packages/engine/test-live",
+    "dev": "echo not-yet",
+    "build": "echo not-yet",
+    "start": "echo not-yet",
+    "sim": "echo not-yet",
+    "prepare": "husky"
   },
   "devDependencies": {
-    "typescript": "^5.6.0",
+    "@biomejs/biome": "^1.9.4",
+    "@commitlint/cli": "^19.5.0",
+    "@commitlint/config-conventional": "^19.5.0",
+    "@types/node": "^22.0.0",
+    "husky": "^9.1.7",
+    "lint-staged": "^15.2.10",
     "tsx": "^4.19.0",
-    "@types/node": "^22.0.0"
+    "typescript": "^5.6.0",
+    "vitest": "^2.1.4"
+  },
+  "lint-staged": {
+    "*": "biome check --write --no-errors-on-unmatched"
   }
 }

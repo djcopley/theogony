@@ -1,0 +1,6 @@
+import { CORE_PACKAGE_NAME } from '@theogony/core';
+
+/** Placeholder export proving the @theogony/engine package builds against @theogony/core. */
+export const ENGINE_PACKAGE_NAME = '@theogony/engine';
+
+export const ENGINE_DEPENDS_ON = CORE_PACKAGE_NAME;

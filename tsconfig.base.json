@@ -1,0 +1,18 @@
+{
+  "compilerOptions": {
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "exactOptionalPropertyTypes": true,
+    "noImplicitOverride": true,
+    "noFallthroughCasesInSwitch": true,
+    "verbatimModuleSyntax": true,
+    "isolatedModules": true,
+    "moduleResolution": "bundler",
+    "target": "ES2023",
+    "declaration": true,
+    "composite": true,
+    "skipLibCheck": true,
+    "module": "esnext",
+    "lib": ["ES2023"]
+  }
+}
