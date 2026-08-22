@@ -154,6 +154,29 @@ describe('travel', () => {
     expect(result).toEqual({ ok: false, reason: expect.stringContaining('isolated') });
   });
 
+  it('`isolated` blocks outbound travel only: travel INTO tartarus succeeds', () => {
+    // Directional semantics per the controller ruling: isolated == imprisonment (you cannot
+    // leave), not a barrier to entry. Entry is governed purely by connections/capacity.
+    const state = world({
+      agents: { hades: agent({ id: 'hades', location: 'thebes' }) },
+      locations: {
+        tartarus,
+        thebes: location({ id: 'thebes', connections: { olympus: 1, tartarus: 2 } }),
+      },
+    });
+    const result = travelTool.precondition(state, 'hades', { to: 'tartarus' });
+    expect(result).toEqual({ ok: true });
+
+    const events = travelTool.resolve(state, 'hades', { to: 'tartarus' }, rng);
+    expect(events).toEqual([
+      expect.objectContaining({
+        type: 'agent.moved',
+        actor: 'hades',
+        payload: { from: 'thebes', to: 'tartarus' },
+      }),
+    ]);
+  });
+
   it('emits agent.moved on success, visible publicly', () => {
     const state = world({
       agents: { poseidon: agent({ id: 'poseidon', location: 'olympus' }) },

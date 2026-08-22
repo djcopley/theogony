@@ -23,6 +23,10 @@ export const travelTool: Tool<Args> = {
     if (!originState) {
       return { ok: false, reason: `unknown current location: ${String(origin)}` };
     }
+    // `isolated` blocks OUTBOUND travel only (imprisonment, per Spec §A5.3 — you can be cast
+    // into Tartarus, or walk in, but you cannot leave). Inbound travel into an isolated
+    // location is governed purely by `connections` and `capacity`, same as any other
+    // destination; there is no destination-side isolation check here.
     if (originState.properties.isolated === true) {
       return { ok: false, reason: `cannot leave isolated location: ${originState.id}` };
     }

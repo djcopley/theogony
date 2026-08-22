@@ -89,6 +89,10 @@ function resolveOne(
     actor: action.agent,
     target: action.agent,
     location: state.agents[action.agent]?.location ?? null,
+    // Deliberately hidden: agents still see their own current power via the world projection
+    // in their context each tick, so nothing is concealed from them. `hidden` here only keeps
+    // this bookkeeping deduction out of narrative observation feeds (e.g. what other agents
+    // could witness) — it is not a determinism or information-hiding concern for the actor.
     visibility: { kind: 'hidden' },
     payload: { agent: action.agent, delta: -cost, reason: 'tool-cost' },
     intervention: false,
