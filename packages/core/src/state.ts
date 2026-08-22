@@ -1,3 +1,4 @@
+import type { ForgedCondition, ForgedEffect } from './forged.js';
 import type { AgentId, LocationId, ToolId } from './ids.js';
 
 /** The read model handed to tools. Deliberately narrow. */
@@ -36,12 +37,20 @@ export interface OathState {
   status: 'active' | 'upheld' | 'broken';
 }
 
-/** Persistent forged-tool trigger. */
+/**
+ * Persistent forged-tool trigger (Task 13, Spec §A5.4): a `trigger` primitive registers one of
+ * these via a `trigger.set` event; `runtime.checkTriggers` re-evaluates `condition` against the
+ * projected `WorldState` every tick's `resolving` phase and, once true, fires `effect` (crediting
+ * `owner`) and expires the trigger. `effect` is carried here (not re-derived from the originating
+ * `ForgedToolSpec` at fire time) so `checkTriggers` needs only a `WorldState` — no event-log or
+ * tool-map lookup — to decide and act.
+ */
 export interface TriggerState {
   id: string;
   owner: AgentId;
   toolId: ToolId;
-  condition: unknown;
+  condition: ForgedCondition;
+  effect: ForgedEffect;
   expiresTick: number | null;
 }
 

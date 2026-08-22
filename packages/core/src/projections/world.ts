@@ -143,13 +143,18 @@ export function foldWorld(state: WorldState, ev: SimEvent): WorldState {
       return next;
     }
 
+    // Task 13, real shape (see ToolForgedPayloadSchema, core/events.ts): the full ForgedToolSpec,
+    // not a bare `tool` id string — corrects the speculative shape carried ahead of this task.
+    // Only the spec's `id` is folded into the agent's tool grant here; the spec itself is
+    // projected separately, straight from the log, by `engine/forge/runtime.ts`'s
+    // `projectForgedTools` (a Tool's behaviour isn't representable in `WorldState`).
     case 'tool.forged': {
-      const payload = ev.payload as { agent: string; tool: string };
+      const payload = ev.payload as { agent: string; spec: { id: string } };
       const agent = next.agents[payload.agent];
-      if (agent && !agent.tools.includes(payload.tool)) {
+      if (agent && !agent.tools.includes(payload.spec.id)) {
         next.agents = {
           ...next.agents,
-          [payload.agent]: { ...agent, tools: [...agent.tools, payload.tool].sort() },
+          [payload.agent]: { ...agent, tools: [...agent.tools, payload.spec.id].sort() },
         };
       }
       return next;
@@ -160,7 +165,8 @@ export function foldWorld(state: WorldState, ev: SimEvent): WorldState {
         id: string;
         owner: string;
         toolId: string;
-        condition: unknown;
+        condition: TriggerState['condition'];
+        effect: TriggerState['effect'];
         expiresTick: number | null;
       };
       const trigger: TriggerState = {
@@ -168,6 +174,7 @@ export function foldWorld(state: WorldState, ev: SimEvent): WorldState {
         owner: payload.owner,
         toolId: payload.toolId,
         condition: payload.condition,
+        effect: payload.effect,
         expiresTick: payload.expiresTick,
       };
       next.activeTriggers = sortById([

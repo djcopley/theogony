@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { ForgedConditionSchema, ForgedEffectSchema, ForgedToolSpecSchema } from './forged.js';
 import type { AgentId, BranchId, LocationId, RunId } from './ids.js';
 import { VisibilitySpecSchema } from './visibility.js';
 
@@ -187,3 +188,42 @@ export const FateStruckPayloadSchema = z
   })
   .strict();
 export type FateStruckPayload = z.infer<typeof FateStruckPayloadSchema>;
+
+/**
+ * Task 13, Spec §A5.4: a Hephaestus-forged tool, granted to `agent` (the forger) and carrying its
+ * full `ForgedToolSpec` (id already assigned — `forged.<tick>.<slug>`) so the tool survives replay
+ * without any external registry — `foldWorld`'s `tool.forged` case and
+ * `engine/forge/runtime.ts`'s `projectForgedTools` both read `spec` straight off this payload.
+ */
+export const ToolForgedPayloadSchema = z
+  .object({
+    agent: z.string(),
+    spec: ForgedToolSpecSchema,
+  })
+  .strict();
+export type ToolForgedPayload = z.infer<typeof ToolForgedPayloadSchema>;
+
+/** Task 13: a `trigger` primitive's persistent registration. `effect` is carried here (not
+ * re-derived from the originating spec at fire time) — see `TriggerState`'s doc comment
+ * (core/state.ts) for why. */
+export const TriggerSetPayloadSchema = z
+  .object({
+    id: z.string(),
+    owner: z.string(),
+    toolId: z.string(),
+    condition: ForgedConditionSchema,
+    effect: ForgedEffectSchema,
+    expiresTick: z.number().nullable(),
+  })
+  .strict();
+export type TriggerSetPayload = z.infer<typeof TriggerSetPayloadSchema>;
+
+/** Task 13: marker event — the firing trigger's id is carried on `SimEvent.target`, not the
+ * payload; `id` is duplicated into the payload only for convenience of readers that don't also
+ * have `target`. */
+export const TriggerFiredPayloadSchema = z.object({ id: z.string() }).strict();
+export type TriggerFiredPayload = z.infer<typeof TriggerFiredPayloadSchema>;
+
+/** Task 13: marker event only — the expiring trigger's id is carried on `SimEvent.target`. */
+export const TriggerExpiredPayloadSchema = z.object({}).strict();
+export type TriggerExpiredPayload = z.infer<typeof TriggerExpiredPayloadSchema>;

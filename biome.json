@@ -60,6 +60,16 @@
       }
     },
     {
+      "include": ["**/*.test.ts", "**/*.spec.ts"],
+      "linter": {
+        "rules": {
+          "suspicious": {
+            "noThenProperty": "off"
+          }
+        }
+      }
+    },
+    {
       "include": ["tools/**"],
       "linter": {
         "rules": {

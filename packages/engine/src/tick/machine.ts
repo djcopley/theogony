@@ -20,6 +20,7 @@ import type {
 import { TICK_PHASES, projectWorld } from '@theogony/core';
 import pLimit from 'p-limit';
 import { reflectAgentTag } from '../assemble/assembler.js';
+import { checkTriggers, projectForgedTools } from '../forge/runtime.js';
 import type { Logger } from '../log.js';
 import { stepMortals } from '../mortals/sim.js';
 import type { Repository, StalledCause } from '../persistence/index.js';
@@ -713,29 +714,58 @@ export class TickMachine {
         .map((e) => (e.payload as { declaredSeq: number }).declaredSeq),
     );
     const pending = declared.filter((d) => !resolvedSeqs.has(d.declaredSeq));
-    if (pending.length === 0) {
-      return;
+
+    if (pending.length > 0) {
+      // World state projected up to (and including) this tick's non-resolution events (agent
+      // selection/declarations don't affect the fold, so this is equivalent to "before resolving
+      // this tick's actions"). Resolution uses a stream forked off the tick number, not the
+      // top-level rng, so resolution outcomes stay stable regardless of how much randomness the
+      // think phase consumed first (determinism, Spec §A5.1).
+      const state = projectWorld(scenario, repo.readBranch(runId, branch, tick));
+      // Task 13: static registry union forged tools projected straight from the log — a forged
+      // tool's behaviour isn't representable in `WorldState`, so it can't come from `state`
+      // (only its grant, folded into `agent.tools`, can). `resolveTick` itself stays generic over
+      // `tools`, unaware any of them were forged.
+      const effectiveTools = projectForgedTools(repo.readBranch(runId, branch, tick), tools);
+      const newEvents = resolver(state, pending, effectiveTools, rng.fork(`resolve:${tick}`));
+      if (newEvents.length > 0) {
+        const events: SimEvent[] = newEvents.map((ne) => ({
+          ...ne,
+          runId,
+          branchId: branch,
+          tick,
+          seq: allocSeq(),
+        }));
+        repo.appendEvents(events);
+        this.deps.onEvents(events);
+      }
     }
 
-    // World state projected up to (and including) this tick's non-resolution events (agent
-    // selection/declarations don't affect the fold, so this is equivalent to "before resolving
-    // this tick's actions"). Resolution uses a stream forked off the tick number, not the
-    // top-level rng, so resolution outcomes stay stable regardless of how much randomness the
-    // think phase consumed first (determinism, Spec §A5.1).
-    const state = projectWorld(scenario, repo.readBranch(runId, branch, tick));
-    const newEvents = resolver(state, pending, tools, rng.fork(`resolve:${tick}`));
-    if (newEvents.length === 0) {
+    // Task 13, Spec §A5.4: triggers are checked every tick, after actions resolve, regardless of
+    // whether this tick had any declared actions — a `trigger.set` from an earlier tick can fire
+    // on a tick where its owner does nothing at all. Resume-safe via the same idempotency pattern
+    // `runMortals` uses: a `trigger.fired`/`trigger.expired` already present in this tick's
+    // events (read at the top of this call, before any appends below) means this step already
+    // ran to completion, so it is not re-run — re-running would double-fire/double-expire.
+    const triggersAlreadyChecked = tickEvents.some(
+      (e) => e.type === 'trigger.fired' || e.type === 'trigger.expired',
+    );
+    if (triggersAlreadyChecked) {
       return;
     }
-    const events: SimEvent[] = newEvents.map((ne) => ({
-      ...ne,
-      runId,
-      branchId: branch,
-      tick,
-      seq: allocSeq(),
-    }));
-    repo.appendEvents(events);
-    this.deps.onEvents(events);
+    const stateAfterActions = projectWorld(scenario, repo.readBranch(runId, branch, tick));
+    const triggerEvents = checkTriggers(stateAfterActions, rng.fork(`triggers:${tick}`));
+    if (triggerEvents.length > 0) {
+      const events: SimEvent[] = triggerEvents.map((ne) => ({
+        ...ne,
+        runId,
+        branchId: branch,
+        tick,
+        seq: allocSeq(),
+      }));
+      repo.appendEvents(events);
+      this.deps.onEvents(events);
+    }
   }
 
   // --- mortals (Task 10) ------------------------------------------------------

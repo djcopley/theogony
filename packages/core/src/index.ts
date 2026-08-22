@@ -8,6 +8,7 @@ export * from './events.js';
 export * from './state.js';
 export * from './tool.js';
 export * from './provider.js';
+export * from './forged.js';
 export * from './config.js';
 export * from './projections/world.js';
 export * from './projections/beliefs.js';
