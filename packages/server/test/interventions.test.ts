@@ -123,7 +123,7 @@ describe('intervention event builders (engine)', () => {
     expect(withDelta[1]).toMatchObject({
       type: 'power.changed',
       intervention: true,
-      payload: { agent: 'zeus', delta: 10, reason: 'intervention' },
+      payload: { agent: 'zeus', delta: 10, reason: 'fate' },
     });
   });
 

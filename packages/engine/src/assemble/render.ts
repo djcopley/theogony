@@ -110,7 +110,14 @@ export function eventSummary(ev: SimEvent, agent: AgentId): string | null {
     }
     case 'power.changed': {
       const p = ev.payload as { agent: string; delta: number; reason: string };
-      return `[t${ev.tick}] ${who(p.agent)} power changed by ${p.delta} (${p.reason}).`;
+      // Defensive guard (Task 12 review, Spec's deception model): an operator intervention must
+      // never let its out-of-fiction mechanism leak into agent-visible prose — "None can tell it
+      // came from outside the world." Every intervention builder already picks a diegetic
+      // `reason` (`interventions.ts`'s `adjustEvents` uses `'fate'`), but this renders "(fate)"
+      // for ANY `intervention: true` power.changed regardless of what `reason` string it carries,
+      // so a future intervention builder that forgets this can't leak either.
+      const reason = ev.intervention ? 'fate' : p.reason;
+      return `[t${ev.tick}] ${who(p.agent)} power changed by ${p.delta} (${reason}).`;
     }
     case 'agent.died': {
       const target = ev.target ?? ev.actor;

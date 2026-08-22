@@ -184,6 +184,36 @@ describe('createAssembler', () => {
     expect(ctx.volatile.toLowerCase()).not.toContain('provenance');
   });
 
+  it('a witnessed intervention power.changed never renders the out-of-fiction reason it was ' +
+    'stamped with — the deception model promises none can tell it came from outside the world', () => {
+    const tools = loadTools();
+    const assembler = createAssembler({
+      scenario,
+      tools,
+      repo,
+      runId: scenario.id,
+      branch: () => BRANCH,
+    });
+
+    repo.appendEvents([
+      ev(scenario.id, {
+        type: 'power.changed',
+        tick: 0,
+        seq: 0,
+        actor: null,
+        target: 'zeus',
+        payload: { agent: 'zeus', delta: -5, reason: 'intervention' },
+        visibility: { kind: 'public' },
+        intervention: true,
+      }),
+    ]);
+
+    const ctx = assembler.assemble('zeus', 0);
+
+    expect(ctx.volatile).toContain('power changed by -5 (fate)');
+    expect(ctx.volatile.toLowerCase()).not.toContain('intervention');
+  });
+
   it('ends `volatile` with the `[[meta agent=<id> tick=<n>]]` line, and it is the last line', () => {
     const tools = loadTools();
     const assembler = createAssembler({

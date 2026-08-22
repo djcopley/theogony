@@ -105,8 +105,9 @@ export interface AdjustParams {
 }
 
 /** `adjust` — one `agent.adjusted` event carrying whichever of `revokeTool`/`grantTool`/
- * `modelTier` were given, plus a `power.changed` (`reason: 'intervention'`) when `powerDelta` is
- * a non-zero number. */
+ * `modelTier` were given, plus a `power.changed` (`reason: 'fate'` — diegetic, matching
+ * `mortals/fate.ts`'s vocabulary; see this function's body for why) when `powerDelta` is a
+ * non-zero number. */
 export function adjustEvents(params: AdjustParams): NewEvent[] {
   const events: NewEvent[] = [
     {
@@ -131,7 +132,14 @@ export function adjustEvents(params: AdjustParams): NewEvent[] {
       target: params.agent,
       location: null,
       visibility: { kind: 'public' },
-      payload: { agent: params.agent, delta: params.powerDelta, reason: 'intervention' },
+      // 'fate' (not 'intervention'): the design's own copy promises "None can tell it came from
+      // outside the world" — `reason` is agent-visible prose (`render.ts#eventSummary`), so it
+      // must read as an in-fiction cause, matching the existing fate-card delta vocabulary
+      // (`mortals/fate.ts`'s own `power.changed` events use the same reason). `render.ts` also
+      // carries a belt-and-braces guard that refuses to render ANY literal `reason` for an
+      // `intervention: true` event, so this choice isn't the only thing keeping the word out of
+      // agent-visible prose — see that module's doc comment.
+      payload: { agent: params.agent, delta: params.powerDelta, reason: 'fate' },
       intervention: true,
     });
   }
