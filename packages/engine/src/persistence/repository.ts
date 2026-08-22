@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import type { AgentId, BranchId, RunId, SimEvent, TickPhase } from '@theogony/core';
 import type { Database, Statement } from 'better-sqlite3';
 import { openDb } from './db.js';
@@ -302,7 +303,7 @@ class SqliteRepository implements Repository {
   }
 
   createFork(runId: RunId, parent: BranchId, forkTick: number, name: string): BranchRow {
-    const id = `${parent}-fork-${forkTick}-${name}-${Math.random().toString(36).slice(2, 10)}`;
+    const id = randomUUID();
     const row: BranchRow = { id, runId, parentBranchId: parent, forkTick, name };
     this.createBranch(row);
     return row;

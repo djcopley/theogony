@@ -1,8 +1,8 @@
 import Database from 'better-sqlite3';
 
-// Kept in sync with schema.sql (the human-readable canonical reference copy). Inlined here
-// rather than read from disk at runtime so the compiled dist/ output has no separate asset
-// dependency.
+// The schema DDL. Single source of truth (Spec §4.1) — no separate schema.sql copy, so
+// there is nothing to fall out of sync with. Inlined as a string (rather than read from
+// disk) so the compiled dist/ output has no separate asset-copy dependency.
 const SCHEMA_SQL = `
 CREATE TABLE IF NOT EXISTS runs (
   id TEXT PRIMARY KEY,
@@ -36,7 +36,9 @@ CREATE TABLE IF NOT EXISTS events (
   visibility TEXT NOT NULL,
   payload TEXT NOT NULL,
   intervention INTEGER NOT NULL,
-  PRIMARY KEY (run_id, branch_id, tick, seq)
+  PRIMARY KEY (run_id, branch_id, tick, seq),
+  FOREIGN KEY (run_id) REFERENCES runs(id),
+  FOREIGN KEY (branch_id) REFERENCES branches(id)
 );
 
 CREATE TABLE IF NOT EXISTS snapshots (
