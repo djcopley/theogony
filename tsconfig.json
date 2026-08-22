@@ -2,6 +2,7 @@
   "files": [],
   "references": [
     { "path": "packages/core" },
+    { "path": "tools" },
     { "path": "packages/engine" },
     { "path": "packages/server" }
   ]

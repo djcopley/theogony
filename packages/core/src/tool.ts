@@ -17,7 +17,11 @@ export interface Tool<Args = Record<string, unknown>> {
   /** One source of truth; JSON Schema derived from this for prompts (via z.toJSONSchema). */
   argsSchema: z.ZodType<Args>;
   icon: string;
-  cost(state: WorldState, args: Args): number;
+  /**
+   * `actor` is included (unlike the original Task 1 sketch) because at least one base tool
+   * (`travel`) needs the acting agent's current location to compute its cost.
+   */
+  cost(state: WorldState, actor: AgentId, args: Args): number;
   precondition(state: WorldState, actor: AgentId, args: Args): ToolResult;
   resolve(state: WorldState, actor: AgentId, args: Args, rng: RNG): NewEvent[];
   visibility(state: WorldState, actor: AgentId, args: Args, events: NewEvent[]): VisibilitySpec;

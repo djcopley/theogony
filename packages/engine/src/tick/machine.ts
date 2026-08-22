@@ -16,8 +16,9 @@ import type {
   TickPhase,
   Tool,
   ToolId,
+  WorldState,
 } from '@theogony/core';
-import { TICK_PHASES } from '@theogony/core';
+import { TICK_PHASES, projectWorld } from '@theogony/core';
 import pLimit from 'p-limit';
 import type { Logger } from '../log.js';
 import type { Repository } from '../persistence/index.js';
@@ -45,14 +46,20 @@ export interface DeclaredAction {
 }
 
 /**
- * Injectable resolution seam: turns declared actions into `NewEvent`s. Task 5 wires in
- * `noopResolver`; Task 6 replaces it with the real deterministic resolver by constructing
- * `TickMachine` with a different `resolver`.
+ * Injectable resolution seam: turns declared actions into `NewEvent`s, given the world state
+ * projected up to (but not including) this tick's resolution and the tick-stable resolution
+ * RNG stream. Task 5 wired in `noopResolver`; Task 6 wires in the real `resolveTick`
+ * (`../resolve/resolver.js`), whose signature this type mirrors exactly.
  */
-export type Resolver = (declared: DeclaredAction[]) => NewEvent[];
+export type Resolver = (
+  state: WorldState,
+  declared: DeclaredAction[],
+  tools: Map<ToolId, Tool>,
+  rng: RNG,
+) => NewEvent[];
 
 /** No-op resolver (Task 5): every declared action fails with reason 'no-resolver'. */
-export const noopResolver: Resolver = (declared) =>
+export const noopResolver: Resolver = (_state, declared) =>
   declared.map(
     (d): NewEvent => ({
       type: 'action.resolved',
@@ -383,7 +390,7 @@ export class TickMachine {
     tick: number,
     allocSeq: () => number,
   ): Promise<void> {
-    const { repo, runId, resolver } = this.deps;
+    const { repo, runId, resolver, scenario, tools, rng } = this.deps;
     const tickEvents = repo.readTick(runId, branch, tick);
 
     const declared: DeclaredAction[] = tickEvents
@@ -413,7 +420,13 @@ export class TickMachine {
       return;
     }
 
-    const newEvents = resolver(pending);
+    // World state projected up to (and including) this tick's non-resolution events (agent
+    // selection/declarations don't affect the fold, so this is equivalent to "before resolving
+    // this tick's actions"). Resolution uses a stream forked off the tick number, not the
+    // top-level rng, so resolution outcomes stay stable regardless of how much randomness the
+    // think phase consumed first (determinism, Spec §A5.1).
+    const state = projectWorld(scenario, repo.readBranch(runId, branch, tick));
+    const newEvents = resolver(state, pending, tools, rng.fork(`resolve:${tick}`));
     if (newEvents.length === 0) {
       return;
     }

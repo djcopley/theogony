@@ -14,10 +14,11 @@ import type {
 import { z } from 'zod';
 import type { Logger } from './log.js';
 import type { Repository, RunRow } from './persistence/index.js';
-import type { AgentTickStatus, Assembler } from './tick/machine.js';
-import { TickMachine, noopResolver } from './tick/machine.js';
+import { resolveTick } from './resolve/resolver.js';
+import type { AgentTickStatus, Assembler, Resolver } from './tick/machine.js';
+import { TickMachine } from './tick/machine.js';
 
-export type { Assembler, AgentTickStatus } from './tick/machine.js';
+export type { Assembler, AgentTickStatus, Resolver } from './tick/machine.js';
 
 export interface EngineDeps {
   repo: Repository;
@@ -32,6 +33,8 @@ export interface EngineDeps {
   now?: () => number;
   /** Where prompt/response bodies for model calls are written (Task 3 schema). */
   promptDir: string;
+  /** Defaults to the real deterministic `resolveTick`; overridable for tests. */
+  resolver?: Resolver;
 }
 
 export interface Engine {
@@ -121,7 +124,7 @@ export function createEngine(deps: EngineDeps): Engine {
     assembler,
     now,
     promptDir: deps.promptDir,
-    resolver: noopResolver,
+    resolver: deps.resolver ?? resolveTick,
     runId,
     onEvents: notify,
   });

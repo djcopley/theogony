@@ -47,6 +47,9 @@ importers:
       '@theogony/core':
         specifier: workspace:*
         version: link:../core
+      '@theogony/tools':
+        specifier: workspace:*
+        version: link:../../tools
       better-sqlite3:
         specifier: ^11.5.0
         version: 11.10.0
@@ -69,6 +72,15 @@ importers:
       '@theogony/engine':
         specifier: workspace:*
         version: link:../engine
+
+  tools:
+    dependencies:
+      '@theogony/core':
+        specifier: workspace:*
+        version: link:../packages/core
+      zod:
+        specifier: ^4.0.0
+        version: 4.4.3
 
 packages:
 

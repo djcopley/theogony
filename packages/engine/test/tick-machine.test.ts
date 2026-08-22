@@ -211,7 +211,7 @@ describe('tick machine', () => {
     expect(selections[3]).toEqual(['hera', 'poseidon']);
   });
 
-  it('resolving phase (no-op resolver) emits failed action.resolved with reason no-resolver', async () => {
+  it('resolving phase resolves declared actions via the real deterministic resolver by default', async () => {
     const scenario = makeScenario(3, 1);
     const provider = createStubProvider(
       { responses: { hera: { toolCalls: [{ name: 'noop', args: {} }] } }, fallback: 'idle' },
@@ -233,7 +233,48 @@ describe('tick machine', () => {
       .readTick(scenario.id, engine.currentBranch(), 0)
       .filter((e) => e.type === 'action.resolved');
     expect(resolved).toHaveLength(1);
-    expect(resolved[0]?.payload).toMatchObject({ outcome: 'failed', reason: 'no-resolver' });
+    // noopTool has zero cost, an always-true precondition, and emits no events, so it succeeds.
+    expect(resolved[0]?.payload).toMatchObject({ outcome: 'ok' });
+  });
+
+  it('an injected resolver overrides the default (used by tests that want to isolate phase sequencing)', async () => {
+    const scenario = makeScenario(3, 1);
+    const provider = createStubProvider(
+      { responses: { hera: { toolCalls: [{ name: 'noop', args: {} }] } }, fallback: 'idle' },
+      createRng('s'),
+    );
+    const engine = createEngine({
+      repo,
+      provider,
+      rng: createRng('s'),
+      logger: createLogger(() => {}),
+      scenario,
+      tools: TOOLS,
+      promptDir,
+      resolver: (_state, declared) =>
+        declared.map((d) => ({
+          type: 'action.resolved' as const,
+          actor: d.agent,
+          target: null,
+          location: null,
+          visibility: { kind: 'hidden' as const },
+          payload: {
+            tool: d.tool,
+            declaredSeq: d.declaredSeq,
+            outcome: 'failed',
+            reason: 'stubbed',
+          },
+          intervention: false,
+        })),
+    });
+
+    await engine.step();
+
+    const resolved = repo
+      .readTick(scenario.id, engine.currentBranch(), 0)
+      .filter((e) => e.type === 'action.resolved');
+    expect(resolved).toHaveLength(1);
+    expect(resolved[0]?.payload).toMatchObject({ outcome: 'failed', reason: 'stubbed' });
   });
 
   it('status() during thinking reports per-agent thinking/declared/error, driven manually', async () => {

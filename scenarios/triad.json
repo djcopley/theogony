@@ -1,0 +1,75 @@
+{
+  "id": "triad",
+  "name": "The Triad",
+  "seed": "triad-seed-1",
+  "agents": [
+    {
+      "name": "Zeus",
+      "domain": "sky",
+      "faction": "olympians",
+      "prompt": "You are Zeus, king of the sky, ruling from Olympus.",
+      "tools": ["speak", "travel", "smite", "bless", "swear-oath", "send-message"],
+      "modelTier": "default",
+      "icon": "⚡",
+      "startingPower": 100,
+      "startingTrust": { "poseidon": 0.6, "hades": 0.4 },
+      "startingLocation": "olympus"
+    },
+    {
+      "name": "Poseidon",
+      "domain": "sea",
+      "faction": "olympians",
+      "prompt": "You are Poseidon, lord of the sea, restless and proud.",
+      "tools": ["speak", "travel", "smite", "bless", "swear-oath", "send-message"],
+      "modelTier": "default",
+      "icon": "🔱",
+      "startingPower": 90,
+      "startingTrust": { "zeus": 0.6, "hades": 0.5 },
+      "startingLocation": "olympus"
+    },
+    {
+      "name": "Hades",
+      "domain": "underworld",
+      "faction": "olympians",
+      "prompt": "You are Hades, lord of the underworld, seldom seen above.",
+      "tools": ["speak", "travel", "smite", "bless", "swear-oath", "send-message"],
+      "modelTier": "default",
+      "icon": "💀",
+      "startingPower": 85,
+      "startingTrust": { "zeus": 0.4, "poseidon": 0.5 },
+      "startingLocation": "tartarus"
+    }
+  ],
+  "locations": {
+    "olympus": {
+      "name": "Olympus",
+      "connections": { "thebes": 1 },
+      "capacity": null,
+      "properties": {},
+      "population": 0
+    },
+    "thebes": {
+      "name": "Thebes",
+      "connections": { "olympus": 1, "tartarus": 2 },
+      "capacity": null,
+      "properties": {},
+      "population": 1000
+    },
+    "tartarus": {
+      "name": "Tartarus",
+      "connections": { "thebes": 2 },
+      "capacity": null,
+      "properties": { "isolated": true },
+      "population": 0
+    }
+  },
+  "trust": {
+    "zeus": { "poseidon": 0.6, "hades": 0.4 },
+    "poseidon": { "zeus": 0.6, "hades": 0.5 },
+    "hades": { "zeus": 0.4, "poseidon": 0.5 }
+  },
+  "propheciesInFlight": [],
+  "maxConcurrentAgents": 3,
+  "tokenCeiling": null,
+  "agentsPerTick": 3
+}
