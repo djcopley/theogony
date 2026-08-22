@@ -102,7 +102,22 @@ describe('createAssembler', () => {
         tick: 4,
         seq: 0,
         actor: 'zeus',
-        payload: { agent: 'zeus', tool: 'send-message' },
+        payload: {
+          agent: 'zeus',
+          // Task 13's real tool.forged payload: the full ForgedToolSpec, not a bare tool id
+          // (the old speculative Task 6 shape this fixture used to carry, which the reconciled
+          // foldWorld no longer accepts — see world-projection.test.ts's malformed-payload case
+          // for the tolerant-skip behavior that shape now exercises instead).
+          spec: {
+            id: 'forged.4.test-spark',
+            name: 'Test Spark',
+            description: 'A minimal forged tool for fixture purposes.',
+            myth: 'Forged in a test.',
+            primitives: [],
+            baseCost: 1,
+            glyphSeed: 'fixture-seed',
+          },
+        },
         visibility: { kind: 'hidden' },
       }),
     ]);

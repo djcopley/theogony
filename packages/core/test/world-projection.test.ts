@@ -185,6 +185,26 @@ describe('projectWorld', () => {
     expect(second).toEqual(first);
   });
 
+  it('tool.forged: a malformed/old-shape payload is skipped (state unchanged), not thrown', () => {
+    const s = scenario();
+    const before = projectWorld(s, []);
+    // The pre-Task-13 speculative payload shape (`{agent, tool}`, a bare tool id) — no longer
+    // valid against ToolForgedPayloadSchema (which requires a full ForgedToolSpec `spec`).
+    const malformed = baseEvent({
+      tick: 1,
+      seq: 0,
+      type: 'tool.forged',
+      actor: 'zeus',
+      payload: { agent: 'zeus', tool: 'send-message' },
+    });
+    expect(() => foldWorld(before, malformed)).not.toThrow();
+    const after = foldWorld(before, malformed);
+    expect(after.agents.zeus?.tools).toEqual(before.agents.zeus?.tools);
+    // Unrecognised/unparseable payload shapes still advance `tick`, same as any other event —
+    // only the tool-grant side effect is skipped.
+    expect(after.tick).toBe(1);
+  });
+
   it('does not mutate its input state', () => {
     const s = scenario();
     const initial = projectWorld(s, []);

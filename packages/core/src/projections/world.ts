@@ -1,4 +1,5 @@
 import type { Scenario } from '../config.js';
+import { ToolForgedPayloadSchema } from '../events.js';
 import type { SimEvent } from '../events.js';
 import type { AgentId, LocationId } from '../ids.js';
 import type { AgentState, LocationState, OathState, TriggerState, WorldState } from '../state.js';
@@ -148,13 +149,24 @@ export function foldWorld(state: WorldState, ev: SimEvent): WorldState {
     // Only the spec's `id` is folded into the agent's tool grant here; the spec itself is
     // projected separately, straight from the log, by `engine/forge/runtime.ts`'s
     // `projectForgedTools` (a Tool's behaviour isn't representable in `WorldState`).
+    //
+    // Zod-parsed defensively (unlike every other case here, which trusts `SimEvent.payload`'s
+    // shape): a `tool.forged` event from an old/foreign log — a pre-Task-13 speculative payload,
+    // or a future/incompatible spec shape — must not crash a replay just because this fold
+    // dereferences into it. `foldWorld` skips (returns state unchanged) rather than throwing;
+    // true schema migrations across incompatible log versions are config versioning's job
+    // (Spec §6.3), not something this fold should paper over by guessing.
     case 'tool.forged': {
-      const payload = ev.payload as { agent: string; spec: { id: string } };
-      const agent = next.agents[payload.agent];
-      if (agent && !agent.tools.includes(payload.spec.id)) {
+      const parsed = ToolForgedPayloadSchema.safeParse(ev.payload);
+      if (!parsed.success) {
+        return next;
+      }
+      const { agent: agentId, spec } = parsed.data;
+      const agent = next.agents[agentId];
+      if (agent && !agent.tools.includes(spec.id)) {
         next.agents = {
           ...next.agents,
-          [payload.agent]: { ...agent, tools: [...agent.tools, payload.spec.id].sort() },
+          [agentId]: { ...agent, tools: [...agent.tools, spec.id].sort() },
         };
       }
       return next;
