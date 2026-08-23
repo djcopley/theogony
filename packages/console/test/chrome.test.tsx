@@ -1,0 +1,146 @@
+import { cleanup, render, screen } from '@testing-library/react';
+import type { TickPhase } from '@theogony/core';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { Banner } from '../src/chrome/banner';
+import { TopBar } from '../src/chrome/top-bar';
+import { useStore } from '../src/data/store';
+
+vi.mock('../src/data/projections', () => ({
+  computeProjections: vi.fn(() => ({
+    world: {},
+    beliefs: {},
+    trust: {},
+    worship: {},
+    divergence: { perAgent: {}, total: mockDivergenceTotal },
+  })),
+}));
+
+let mockDivergenceTotal = 0;
+
+afterEach(() => {
+  cleanup();
+  useStore.getState().reset();
+  mockDivergenceTotal = 0;
+  vi.unstubAllGlobals();
+});
+
+beforeEach(() => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(() => Promise.resolve(new Response(JSON.stringify({}), { status: 200 }))),
+  );
+  useStore.getState().adoptRun({
+    runId: 'run_41',
+    branch: 'run_41-root',
+    // biome-ignore lint/suspicious/noExplicitAny: minimal Scenario stub for chrome tests
+    scenario: {} as any,
+    status: {
+      tick: 418,
+      phase: 'declared',
+      runStatus: 'active',
+      agents: [],
+      tokens: { perTick: 41, total: 1836 },
+    },
+    events: [],
+    branches: [],
+  });
+});
+
+describe('TopBar phase pills', () => {
+  const cases: [TickPhase, 'DECLARATION' | 'RESOLUTION' | 'CONSEQUENCE'][] = [
+    ['assembling', 'DECLARATION'],
+    ['thinking', 'DECLARATION'],
+    ['declared', 'DECLARATION'],
+    ['resolving', 'RESOLUTION'],
+    ['resolved', 'RESOLUTION'],
+    ['mortals', 'CONSEQUENCE'],
+    ['narrated', 'CONSEQUENCE'],
+  ];
+
+  it.each(cases)('lights only the %s -> %s pill', (phase, litLabel) => {
+    useStore.setState({ phase });
+    render(<TopBar />);
+    for (const label of ['DECLARATION', 'RESOLUTION', 'CONSEQUENCE'] as const) {
+      const pill = screen.getByText(label);
+      if (label === litLabel) {
+        expect(pill.style.background).toContain('color-mix');
+      } else {
+        expect(pill.style.background).toBe('transparent');
+      }
+    }
+    cleanup();
+  });
+});
+
+describe('TopBar divergence alarm', () => {
+  it('is not lit below the threshold', () => {
+    mockDivergenceTotal = 1;
+    render(<TopBar />);
+    expect(screen.getByText('1/2')).toBeInTheDocument();
+    const alarm = screen.getByTitle('Pantheon false-belief count against threshold');
+    expect(alarm.style.background).toBe('transparent');
+  });
+
+  it('lights red at the threshold and routes to roster on click', () => {
+    mockDivergenceTotal = 3;
+    render(<TopBar />);
+    const alarm = screen.getByTitle('Pantheon false-belief count against threshold');
+    expect(screen.getByText('3/2')).toBeInTheDocument();
+    expect(alarm.style.background).toBe('var(--conflict-fill)');
+
+    expect(useStore.getState().selection.view).toBe('map');
+    alarm.click();
+    expect(useStore.getState().selection.view).toBe('roster');
+  });
+});
+
+describe('TopBar transport', () => {
+  it('disables step-back with the review-timeline tooltip', () => {
+    render(<TopBar />);
+    const back = screen.getByTitle('Review earlier ticks with the timeline');
+    expect(back).toBeDisabled();
+  });
+});
+
+describe('Banner copy per run status', () => {
+  it('renders nothing while active with no thinking agents and no equilibrium', () => {
+    useStore.setState({ runStatus: 'active', agents: [], equilibrium: false });
+    const { container } = render(<Banner />);
+    expect(container.firstChild).toBeNull();
+  });
+
+  it('lists still-thinking vs declared agents', () => {
+    useStore.setState({
+      runStatus: 'active',
+      agents: [
+        { agent: 'poseidon', state: 'thinking' },
+        { agent: 'apollo', state: 'thinking' },
+        { agent: 'zeus', state: 'declared' },
+      ],
+    });
+    render(<Banner />);
+    expect(screen.getByText(/poseidon and apollo are still thinking/)).toBeInTheDocument();
+    expect(screen.getByText(/zeus has declared/)).toBeInTheDocument();
+  });
+
+  it('names the specific stalled cause', () => {
+    useStore.setState({
+      runStatus: 'stalled',
+      stalledCause: 'quota',
+      agents: [{ agent: 'poseidon', state: 'error', error: 'HTTP 429' }],
+    });
+    render(<Banner />);
+    expect(screen.getByText(/poseidon: HTTP 429/)).toBeInTheDocument();
+    expect(screen.getByText(/quota exhausted/)).toBeInTheDocument();
+  });
+
+  it('shows the equilibrium banner with a link to levers', () => {
+    useStore.setState({ runStatus: 'active', agents: [], equilibrium: true });
+    render(<Banner />);
+    expect(screen.getByText(/No belief, power or worship change for 40 ticks/)).toBeInTheDocument();
+    const link = screen.getByText('fate card');
+    expect(useStore.getState().selection.view).toBe('map');
+    link.click();
+    expect(useStore.getState().selection.view).toBe('levers');
+  });
+});

@@ -95,7 +95,9 @@ describe('HTTP API', () => {
     expect(runsRes.body).toEqual([{ runId: 'triad', scenarioId: 'triad', status: 'active' }]);
 
     const scenariosRes = await request(app).get('/api/scenarios').expect(200);
-    expect(scenariosRes.body).toContainEqual({ id: 'triad', name: 'The Triad' });
+    expect(scenariosRes.body).toContainEqual(
+      expect.objectContaining({ id: 'triad', name: 'The Triad', agentCount: 3 }),
+    );
 
     const fateRes = await request(app).get('/api/fate-cards').expect(200);
     expect(Array.isArray(fateRes.body)).toBe(true);

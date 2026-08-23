@@ -1,0 +1,154 @@
+import { useStore } from '../data/store';
+import { AgentBadge, Glyph, SYSTEM_GLYPHS } from '../ds';
+
+/* Banner row, per design-notes §2.9. Hidden entirely for `running`/`empty` — only
+   loading/stalled/equilibrium show a banner. Copy is verbatim from the design. */
+
+const STALLED_CAUSE_COPY: Record<string, string> = {
+  auth: 'Provider authentication failed. This is not thinking — the tick cannot resolve until credentials are fixed.',
+  quota:
+    'Provider quota exhausted. This is not thinking — the tick cannot resolve until the call returns.',
+  'model-error':
+    'The model call errored. This is not thinking — the tick cannot resolve until the call returns.',
+  'cost-ceiling':
+    'The run hit its token ceiling. This is not thinking — the tick cannot resolve until the ceiling is raised.',
+};
+
+function bannerStyle(bg: string, fg: string, line: string) {
+  return {
+    display: 'flex',
+    alignItems: 'center',
+    gap: 'var(--s-4)',
+    padding: '0 var(--pad-x)',
+    minHeight: 40,
+    background: bg,
+    color: fg,
+    borderBottom: `var(--line-1) solid ${line}`,
+  } as const;
+}
+
+export function Banner() {
+  const runStatus = useStore((s) => s.runStatus);
+  const stalledCause = useStore((s) => s.stalledCause);
+  const agents = useStore((s) => s.agents);
+  const equilibrium = useStore((s) => s.equilibrium);
+  const setSelection = useStore((s) => s.setSelection);
+
+  if (runStatus === 'empty' || runStatus === 'complete') {
+    return null;
+  }
+
+  if (runStatus === 'stalled') {
+    const errored = agents.find((a) => a.state === 'error');
+    const causeCopy = stalledCause
+      ? STALLED_CAUSE_COPY[stalledCause]
+      : 'The tick cannot resolve until the call returns.';
+    const detail = errored?.error ? `${errored.error}. ${causeCopy}` : causeCopy;
+    const message = errored ? `${errored.agent}: ${detail}` : (causeCopy as string);
+    return (
+      <div
+        style={bannerStyle('var(--conflict-fill)', 'var(--conflict-hi)', 'var(--conflict-line)')}
+      >
+        <Glyph name={SYSTEM_GLYPHS.violation} size={16} />
+        <span
+          style={{
+            fontWeight: 'var(--w-bold)',
+            textTransform: 'uppercase',
+            fontSize: 'var(--size-data-s)',
+          }}
+        >
+          stalled
+        </span>
+        <span style={{ fontSize: 'var(--size-data-m)' }}>{message}</span>
+      </div>
+    );
+  }
+
+  // The engine has no separate 'loading' RunRow status: "loading" is just `active` (or
+  // `paused` mid-tick) with agents that haven't declared yet. The banner derives it from
+  // `status().agents` rather than `runStatus` itself.
+  const stillThinking = agents.filter((a) => a.state === 'thinking' || a.state === 'idle');
+  const declared = agents.filter((a) => a.state === 'declared');
+
+  if (stillThinking.length > 0) {
+    const names = stillThinking.map((a) => a.agent);
+    const declaredNames = declared.map((a) => a.agent);
+    const sentence =
+      names.length > 0
+        ? `${listNames(names)} ${names.length === 1 ? 'is' : 'are'} still thinking.${
+            declaredNames.length > 0
+              ? ` ${listNames(declaredNames)} ${declaredNames.length === 1 ? 'has' : 'have'} declared.`
+              : ''
+          }`
+        : '';
+    return (
+      <div style={bannerStyle('var(--pending-fill)', 'var(--pending-hi)', 'var(--pending-line)')}>
+        <Glyph name={SYSTEM_GLYPHS.pending} size={16} />
+        <span
+          style={{
+            fontWeight: 'var(--w-bold)',
+            textTransform: 'uppercase',
+            fontSize: 'var(--size-data-s)',
+          }}
+        >
+          thinking
+        </span>
+        <span style={{ fontSize: 'var(--size-data-m)' }}>{sentence}</span>
+        <div style={{ flex: 1 }} />
+        <div style={{ display: 'flex', gap: 'var(--s-2)' }}>
+          {stillThinking.map((a) => (
+            <AgentBadge key={a.agent} name={a.agent} size="row" faction="none" />
+          ))}
+        </div>
+      </div>
+    );
+  }
+
+  if (equilibrium) {
+    return (
+      <div style={bannerStyle('var(--pending-fill)', 'var(--pending-hi)', 'var(--pending-line)')}>
+        <Glyph name={SYSTEM_GLYPHS.pending} size={16} />
+        <span
+          style={{
+            fontWeight: 'var(--w-bold)',
+            textTransform: 'uppercase',
+            fontSize: 'var(--size-data-s)',
+          }}
+        >
+          equilibrium
+        </span>
+        <span style={{ fontSize: 'var(--size-data-m)' }}>
+          No belief, power or worship change for 40 ticks. Nothing is being contested. A{' '}
+          <button
+            type="button"
+            onClick={() => setSelection({ view: 'levers' })}
+            style={{
+              background: 'none',
+              border: 0,
+              padding: 0,
+              font: 'inherit',
+              color: 'inherit',
+              textDecoration: 'underline',
+              cursor: 'pointer',
+            }}
+          >
+            fate card
+          </button>{' '}
+          is the cheapest way to break it.
+        </span>
+      </div>
+    );
+  }
+
+  return null;
+}
+
+function listNames(names: string[]): string {
+  if (names.length <= 1) {
+    return names.join('');
+  }
+  if (names.length === 2) {
+    return `${names[0]} and ${names[1]}`;
+  }
+  return `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
+}

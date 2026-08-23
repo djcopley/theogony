@@ -219,6 +219,17 @@ export function createHttpApp(opts: HttpOptions): express.Express {
   );
 
   app.get(
+    '/api/runs/:id/scenario',
+    h((req, res) => {
+      const entry = requireRun(runManager, req.params.id as string);
+      // The exact scenario config the run was booted with (Spec §A6.3's "fully resolved
+      // scenario snapshot") — needed client-side so the console can fold `@theogony/core`
+      // projections itself instead of re-deriving every view server-side.
+      res.json(entry.scenario);
+    }),
+  );
+
+  app.get(
     '/api/runs/:id/narration',
     h((req, res) => {
       const entry = requireRun(runManager, req.params.id as string);
@@ -243,7 +254,18 @@ export function createHttpApp(opts: HttpOptions): express.Express {
     );
     const scenarios = files.map((f) => {
       const s = loadScenario(join(scenariosDir, f));
-      return { id: s.id, name: s.name };
+      const factionCount = new Set(s.agents.map((a) => a.faction)).size;
+      const tiers = [...new Set(s.agents.map((a) => a.modelTier))];
+      return {
+        id: s.id,
+        name: s.name,
+        agentCount: s.agents.length,
+        factionCount,
+        tiers,
+        // Not part of ScenarioSchema (Task 12); the console's alarm/empty-state copy uses the
+        // same fixture-derived default the design specifies (§2.8/§4).
+        divergenceThreshold: 2,
+      };
     });
     res.json(scenarios);
   });
