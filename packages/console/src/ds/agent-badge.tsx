@@ -1,4 +1,4 @@
-import type { CSSProperties, MouseEventHandler } from 'react';
+import type { CSSProperties, KeyboardEvent, MouseEvent, MouseEventHandler } from 'react';
 import { Glyph } from './glyph';
 import type { Faction } from './types';
 
@@ -186,8 +186,20 @@ export function AgentBadge({
   );
 
   const interactive = !!onClick;
+  // Additive (not part of the ported design bundle): a `role="button"` span with a click handler
+  // is not keyboard-operable on its own — no native element gives it Enter/Space activation for
+  // free. Every new interactive control needs this (a11y-debt direction already ledgered).
+  const onKeyDown = interactive
+    ? (e: KeyboardEvent<HTMLSpanElement>) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          onClick?.(e as unknown as MouseEvent<HTMLSpanElement>);
+        }
+      }
+    : undefined;
   const common = {
     onClick,
+    onKeyDown,
     title: title || (domain ? `${name} · ${domain}` : name),
     tabIndex: interactive ? 0 : undefined,
     role: interactive ? 'button' : undefined,

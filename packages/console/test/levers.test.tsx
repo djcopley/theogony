@@ -306,6 +306,53 @@ describe('preview round-trip', () => {
   });
 });
 
+describe('oracle audience chips are keyboard-operable', () => {
+  it('toggling a chip with the keyboard switches the audience off "all" and updates the label', () => {
+    const world = makeWorld();
+    render(<OracleLever world={world} runId={RUN_ID} text="Zeus falls silent." />);
+
+    expect(screen.getByText('Send prophecy to all agents')).toBeInTheDocument();
+
+    const chip = screen.getByRole('button', { name: /Poseidon/ });
+    fireEvent.keyDown(chip, { key: 'Enter' });
+
+    expect(screen.getByText('Send prophecy to Poseidon')).toBeInTheDocument();
+    expect(screen.queryByText('Send prophecy to all agents')).not.toBeInTheDocument();
+
+    // Space toggles it back off.
+    fireEvent.keyDown(chip, { key: ' ' });
+    expect(screen.getByText('Send prophecy')).toBeInTheDocument();
+  });
+});
+
+describe('possess consequence copy is panel-specific', () => {
+  it('the main levers panel (no locked agent) omits "Irreversible."', () => {
+    const world = makeWorld();
+    render(<PossessLever world={world} runId={RUN_ID} />);
+    fireEvent.change(screen.getByLabelText('agent'), { target: { value: 'zeus' } });
+    fireEvent.change(screen.getByLabelText('tool'), { target: { value: 'smite' } });
+    fireEvent.click(screen.getByText('arm'));
+    expect(
+      screen.getByText(
+        "The console becomes Zeus's action composer for one tick. Every other agent still reads the action as Zeus's own.",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/Irreversible\./)).not.toBeInTheDocument();
+  });
+
+  it('the inspector rail (locked agent) keeps "Irreversible."', () => {
+    const world = makeWorld();
+    render(<PossessLever world={world} runId={RUN_ID} defaultAgent="zeus" />);
+    fireEvent.change(screen.getByLabelText('tool'), { target: { value: 'smite' } });
+    fireEvent.click(screen.getByText('arm'));
+    expect(
+      screen.getByText(
+        "The console becomes Zeus's action composer for one tick. Every other agent still reads the action as Zeus's own. Irreversible.",
+      ),
+    ).toBeInTheDocument();
+  });
+});
+
 describe('arm/cancel never fires a request', () => {
   it('petition: neither preview nor commit fires on arm, and cancel returns to idle', async () => {
     const world = makeWorld();

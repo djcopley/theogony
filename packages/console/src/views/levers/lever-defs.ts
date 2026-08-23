@@ -137,9 +137,17 @@ export function possessLabel(agentName: string | null): string {
   return agentName ? `Take possession of ${agentName}` : 'Take possession of an agent';
 }
 
-export function possessConsequence(agentName: string | null): string {
+/** Design-notes §4 carries two variants of this sentence: the main levers-panel item ("Take
+ * possession of Hermes") omits the trailing "Irreversible."; the inspector-panel lever ("Take
+ * possession of {name}") keeps it. `irreversible` defaults false (the main-panel reading) so
+ * callers must opt in explicitly for the inspector rail. */
+export function possessConsequence(
+  agentName: string | null,
+  opts: { irreversible?: boolean } = {},
+): string {
   const name = agentName ?? 'The agent';
-  return `The console becomes ${name}'s action composer for one tick. Every other agent still reads the action as ${name}'s own. Irreversible.`;
+  const base = `The console becomes ${name}'s action composer for one tick. Every other agent still reads the action as ${name}'s own.`;
+  return opts.irreversible ? `${base} Irreversible.` : base;
 }
 
 export interface AdjustLabelArgs {

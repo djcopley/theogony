@@ -342,7 +342,9 @@ const STATIC_TOOL_FIELDS: Record<string, ToolField[]> = {
 };
 
 /** Grantable tool ids for the adjust lever's `grantTool` select — every static tool the registry
- * ships (`tools/index.ts`), forge included. */
+ * ships (`tools/index.ts`), forge included. Hand-mirrored here (the console has no live registry
+ * endpoint to list tool ids from) — KEEP IN SYNC WITH `tools/index.ts`'s `registry` array; a tool
+ * added there without a matching entry here silently can't be granted from this lever. */
 export const TOOL_REGISTRY_IDS = [
   'bless',
   'smite',
@@ -493,8 +495,8 @@ export function OracleLever({
   const m = useLeverMachine(runId, 'oracle');
   const body: OracleBody = { text, audience };
   const recipientCount = audience === 'all' ? Object.keys(world.agents).length : audience.length;
-  const recipientNames =
-    audience === 'all' ? ['all agents'] : audience.map((id) => agentName(world, id) ?? id);
+  const resolvedNames: string[] =
+    audience === 'all' ? [] : audience.map((id) => agentName(world, id) ?? id);
   const ready = text.trim().length > 0;
 
   const consequence =
@@ -506,7 +508,7 @@ export function OracleLever({
         <AudienceChips world={world} audience={audience} onChange={setAudience} />
       )}
       <InterventionControl
-        label={oracleLabel(audience)}
+        label={oracleLabel(audience === 'all' ? 'all' : resolvedNames)}
         glyph={glyphFor('oracle')}
         tone={toneFor('oracle')}
         state={m.status}
@@ -515,7 +517,12 @@ export function OracleLever({
         hint={!ready ? 'write the prophecy in the composer above first' : undefined}
         disabled={!ready && m.status === 'idle'}
         onArm={() =>
-          runId && m.arm(previewNote(runId, 'oracle', body, () => recipientNames.join(', ')))
+          runId &&
+          m.arm(
+            previewNote(runId, 'oracle', body, () =>
+              audience === 'all' ? 'all agents' : resolvedNames.join(', '),
+            ),
+          )
         }
         onCancel={m.cancel}
         onCommit={() => m.commit(body)}
@@ -819,7 +826,7 @@ export function PossessLever({
         tone={toneFor('possess')}
         state={m.status}
         error={m.error}
-        consequence={possessConsequence(agentName(world, agent || null))}
+        consequence={possessConsequence(agentName(world, agent || null), { irreversible: locked })}
         hint={!ready ? 'choose the agent and a tool first' : undefined}
         disabled={!ready && m.status === 'idle'}
         onArm={() => m.arm()}

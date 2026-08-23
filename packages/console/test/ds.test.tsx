@@ -73,6 +73,27 @@ describe('AgentBadge', () => {
     render(<AgentBadge name="Thebes" count={3} />);
     expect(screen.getByText('3')).toBeInTheDocument();
   });
+
+  it('is keyboard-operable when interactive: Enter and Space both fire onClick', () => {
+    const onClick = vi.fn();
+    render(<AgentBadge name="Zeus" faction="olympus" onClick={onClick} />);
+    const badge = screen.getByRole('button', { name: /Zeus/ });
+    fireEvent.keyDown(badge, { key: 'Enter' });
+    fireEvent.keyDown(badge, { key: ' ' });
+    expect(onClick).toHaveBeenCalledTimes(2);
+  });
+
+  it('ignores unrelated keys and does nothing when not interactive', () => {
+    const onClick = vi.fn();
+    render(<AgentBadge name="Zeus" faction="olympus" onClick={onClick} />);
+    const badge = screen.getByRole('button', { name: /Zeus/ });
+    fireEvent.keyDown(badge, { key: 'a' });
+    expect(onClick).not.toHaveBeenCalled();
+
+    const { container } = render(<AgentBadge name="Hera" faction="olympus" />);
+    // No role="button" without onClick — nothing to keyboard-activate.
+    expect(container.querySelector('[role="button"]')).not.toBeInTheDocument();
+  });
 });
 
 describe('StatDelta', () => {
