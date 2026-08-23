@@ -1,0 +1,46 @@
+/* Three data sizes, three heading sizes, two weights. That is the whole scale. */
+:root {
+  --w-regular: 400; /* @kind font */
+  --w-bold: 600; /* @kind font */
+
+  /* data — telemetry, labels, rows, numbers */
+  --size-data-s: 11px;
+  --size-data-m: 13px;
+  --size-data-l: 15px;
+  --lh-data-s: 15px;
+  --lh-data-m: 18px;
+  --lh-data-l: 21px;
+
+  /* headings */
+  --size-h3: 18px;
+  --size-h2: 22px;
+  --size-h1: 30px;
+  --lh-h3: 24px;
+  --lh-h2: 28px;
+  --lh-h1: 36px;
+
+  /* myth feed (serif) rides the heading scale with a taller leading */
+  --lh-myth: 1.62; /* @kind font */
+
+  --track-label: 0.07em;   /* uppercase micro-labels only */
+  --track-tight: -0.01em;  /* headings */
+  --track-num: 0.01em;     /* mono numerals */
+}
+
+.t-label,
+.pn-label {
+  font: var(--w-bold) var(--size-data-s) / var(--lh-data-s) var(--font-sans);
+  letter-spacing: var(--track-label);
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+.t-data-s { font: var(--w-regular) var(--size-data-s) / var(--lh-data-s) var(--font-sans); }
+.t-data-m { font: var(--w-regular) var(--size-data-m) / var(--lh-data-m) var(--font-sans); }
+.t-data-l { font: var(--w-regular) var(--size-data-l) / var(--lh-data-l) var(--font-sans); }
+.t-mono-s { font: var(--w-regular) var(--size-data-s) / var(--lh-data-s) var(--font-mono); letter-spacing: var(--track-num); font-variant-numeric: tabular-nums; }
+.t-mono-m { font: var(--w-regular) var(--size-data-m) / var(--lh-data-m) var(--font-mono); letter-spacing: var(--track-num); font-variant-numeric: tabular-nums; }
+.t-h3 { font: var(--w-bold) var(--size-h3) / var(--lh-h3) var(--font-sans); letter-spacing: var(--track-tight); }
+.t-h2 { font: var(--w-bold) var(--size-h2) / var(--lh-h2) var(--font-sans); letter-spacing: var(--track-tight); }
+.t-h1 { font: var(--w-bold) var(--size-h1) / var(--lh-h1) var(--font-sans); letter-spacing: var(--track-tight); }
+.t-myth { font: var(--w-regular) var(--size-data-l) / var(--lh-myth) var(--font-serif); color: var(--text-myth); }
+.t-myth-title { font: var(--w-bold) var(--size-h2) / 1.3 var(--font-serif); color: var(--text-myth); }

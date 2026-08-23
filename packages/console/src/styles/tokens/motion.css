@@ -1,0 +1,26 @@
+/* Motion communicates a state transition, not delight.
+   Two durations only:
+     --dur-state → anything changing appearance in place (outcome resolves, row selects)
+     --dur-move  → a token travelling across the map from one location to another
+   Everything must be instant-able. data-motion="instant" (or the OS reduce-motion
+   setting) collapses both to zero — during debugging, animation is friction. */
+:root {
+  --dur-state: 120ms; /* @kind other */
+  --dur-move: 320ms; /* @kind other */
+  --ease-state: cubic-bezier(0.2, 0, 0.4, 1); /* @kind other */
+  --ease-move: cubic-bezier(0.35, 0, 0.25, 1); /* @kind other */
+  --transition-state: var(--dur-state) var(--ease-state);
+  --transition-move: var(--dur-move) var(--ease-move);
+}
+
+[data-motion="instant"] {
+  --dur-state: 0ms; /* @kind other */
+  --dur-move: 0ms; /* @kind other */
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --dur-state: 0ms; /* @kind other */
+    --dur-move: 0ms; /* @kind other */
+  }
+}

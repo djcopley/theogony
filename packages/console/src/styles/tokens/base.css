@@ -1,0 +1,26 @@
+/* Minimal console reset + the shared primitives every surface leans on. */
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--surface-canvas);
+  color: var(--text-body);
+  font: var(--w-regular) var(--size-data-m) / var(--lh-data-m) var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+a { color: var(--f-olympus-hi); text-decoration: none; border-bottom: 1px solid color-mix(in oklab, var(--f-olympus-hi) 35%, transparent); }
+a:hover { color: var(--text-primary); border-bottom-color: var(--text-primary); }
+::selection { background: color-mix(in oklab, var(--f-olympus) 45%, transparent); color: var(--text-primary); }
+:focus-visible { outline: none; box-shadow: var(--glow-focus); border-radius: var(--r-1); }
+
+.pn-panel {
+  background: var(--surface-panel);
+  border: var(--line-1) solid var(--border-hair);
+  border-radius: var(--r-2);
+}
+.pn-hair { background: var(--border-hair); height: 1px; border: 0; margin: 0; }
+.pn-mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; letter-spacing: var(--track-num); }
+.pn-num { font-variant-numeric: tabular-nums; }
+.pn-scroll::-webkit-scrollbar { width: 10px; height: 10px; }
+.pn-scroll::-webkit-scrollbar-track { background: transparent; }
+.pn-scroll::-webkit-scrollbar-thumb { background: var(--n-4); border: 3px solid transparent; background-clip: content-box; border-radius: var(--r-pill); }
+.pn-scroll::-webkit-scrollbar-thumb:hover { background-clip: content-box; background-color: var(--n-5); }

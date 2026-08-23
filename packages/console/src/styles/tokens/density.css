@@ -1,0 +1,28 @@
+/* One switch: data-density="compact" (map, log, inspector — the default)
+   or data-density="comfortable" (myth feed, replay mode, anything read as prose). */
+:root,
+[data-density="compact"] {
+  --row-h: 24px;
+  --row-h-lg: 30px;
+  --pad-x: var(--s-4);
+  --pad-y: var(--s-1);
+  --gap-inline: var(--s-2);
+  --gap-stack: var(--s-2);
+  --gap-section: var(--s-5);
+  --panel-pad: var(--s-5);
+  --font-size-row: var(--size-data-m);
+  --line-height-row: var(--lh-data-m);
+}
+
+[data-density="comfortable"] {
+  --row-h: 34px;
+  --row-h-lg: 44px;
+  --pad-x: var(--s-5);
+  --pad-y: var(--s-3);
+  --gap-inline: var(--s-3);
+  --gap-stack: var(--s-4);
+  --gap-section: var(--s-7);
+  --panel-pad: var(--s-7);
+  --font-size-row: var(--size-data-l);
+  --line-height-row: var(--lh-data-l);
+}

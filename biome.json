@@ -7,7 +7,14 @@
   },
   "files": {
     "ignoreUnknown": false,
-    "ignore": ["design/**", "docs/**", ".superpowers/**", "runs/**", "scenarios/**"]
+    "ignore": [
+      "design/**",
+      "docs/**",
+      ".superpowers/**",
+      "runs/**",
+      "scenarios/**",
+      "packages/console/src/styles/**"
+    ]
   },
   "formatter": {
     "enabled": true,
@@ -81,6 +88,24 @@
                   "@theogony/engine": "tools/** may only import from @theogony/core.",
                   "@theogony/server": "tools/** may only import from @theogony/core.",
                   "@theogony/console": "tools/** may only import from @theogony/core."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "include": ["packages/console/src/**"],
+      "linter": {
+        "rules": {
+          "nursery": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "paths": {
+                  "@theogony/engine": "packages/console/** may only import from @theogony/core.",
+                  "@theogony/server": "packages/console/** may only import from @theogony/core."
                 }
               }
             }
