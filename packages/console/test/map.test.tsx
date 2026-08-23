@@ -1,13 +1,15 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import type { Scenario, SimEvent, WorldState } from '@theogony/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Projections } from '../src/data/projections';
 import { useStore } from '../src/data/store';
 import { MapView } from '../src/views/map';
+import { locationFaction } from '../src/views/map/derive';
 import type { Intent } from '../src/views/map/intent-arrows';
 import { IntentArrows, deriveIntents } from '../src/views/map/intent-arrows';
 import { densityBlobRadius } from '../src/views/map/mortal-density';
-import { TravelingToken, locationPositions, travelDurationMs } from '../src/views/map/plate';
+import type { PlateProps } from '../src/views/map/plate';
+import { Plate, TravelingToken, locationPositions, travelDurationMs } from '../src/views/map/plate';
 
 vi.mock('../src/data/projections', () => ({
   computeProjections: vi.fn(),
@@ -156,6 +158,40 @@ describe('pure geometry/formula helpers', () => {
     expect(pos.a).toBeDefined();
     expect(pos.b).toBeDefined();
     expect(pos.a).not.toEqual(pos.b);
+  });
+});
+
+describe('locationFaction precedence (shared by plate + side panel)', () => {
+  it('top-worship god wins whenever the location has worship data', () => {
+    const world = makeWorld({
+      zeus: agent({ id: 'zeus', faction: 'olympus', location: 'thebes', power: 1 }),
+      poseidon: agent({ id: 'poseidon', faction: 'sea', location: 'thebes', power: 10 }),
+    });
+    // thebes.worship = { zeus: 0.5 } from makeWorld — zeus's faction wins even though poseidon
+    // is the higher-power occupant.
+    expect(locationFaction('thebes', world)).toBe('olympus');
+  });
+
+  it('falls back to the highest-power living occupant when there is no worship data', () => {
+    const world = makeWorld({
+      zeus: agent({ id: 'zeus', faction: 'olympus', location: 'olympus', power: 3 }),
+      poseidon: agent({ id: 'poseidon', faction: 'sea', location: 'olympus', power: 10 }),
+    });
+    // olympus.worship = {} from makeWorld — no worship data, so the higher-power occupant
+    // (poseidon) decides the hue, not zeus.
+    expect(locationFaction('olympus', world)).toBe('sea');
+  });
+
+  it('falls back to none with no worship data and no living occupants', () => {
+    const world = makeWorld({});
+    expect(locationFaction('olympus', world)).toBe('none');
+  });
+
+  it('ignores dead occupants in the occupant fallback', () => {
+    const world = makeWorld({
+      zeus: agent({ id: 'zeus', faction: 'olympus', location: 'olympus', power: 10, alive: false }),
+    });
+    expect(locationFaction('olympus', world)).toBe('none');
   });
 });
 
@@ -371,6 +407,110 @@ describe('TravelingToken (visual transition smoke test)', () => {
   });
 });
 
+describe('Plate: traveling-token animation lifecycle (fake timers)', () => {
+  const positions = { olympus: { x: 50, y: 18 }, thebes: { x: 30, y: 70 } };
+  const world = makeWorld({ zeus: agent({ location: 'thebes' }) });
+
+  function baseProps(overrides: Partial<PlateProps> = {}): PlateProps {
+    return {
+      scenario: SCENARIO,
+      world,
+      events: [],
+      intents: [],
+      positions,
+      expanded: {},
+      onSelectPlace: () => {},
+      onClearSelection: () => {},
+      onSelectAgent: () => {},
+      selectedPlace: null,
+      showIntentOverlay: true,
+      showMortalDensity: true,
+      onToggleIntentOverlay: () => {},
+      onToggleMortalDensity: () => {},
+      pastTick: false,
+      tick: TICK,
+      liveTick: TICK,
+      motion: 'motion',
+      ...overrides,
+    };
+  }
+
+  const movedEvent = makeEvent({
+    tick: TICK,
+    seq: 5,
+    type: 'agent.moved',
+    actor: 'zeus',
+    payload: { from: 'olympus', to: 'thebes' },
+  });
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => {
+      cb(0);
+      return 1;
+    });
+    vi.stubGlobal('cancelAnimationFrame', () => {});
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+  });
+
+  it('a live-edge agent.moved batch spawns a traveling token that unmounts after its computed duration', () => {
+    const { rerender, container } = render(<Plate {...baseProps({ events: [] })} />);
+    expect(container.querySelector('[data-testid="traveling-token"]')).toBeNull();
+
+    act(() => {
+      rerender(<Plate {...baseProps({ events: [movedEvent] })} />);
+    });
+    expect(container.querySelector('[data-testid="traveling-token"]')).not.toBeNull();
+
+    // cost(olympus -> thebes) = 2, so durationMs = 640; cleanup fires at durationMs + 400 = 1040.
+    act(() => {
+      vi.advanceTimersByTime(1039);
+    });
+    expect(container.querySelector('[data-testid="traveling-token"]')).not.toBeNull();
+
+    act(() => {
+      vi.advanceTimersByTime(1);
+    });
+    expect(container.querySelector('[data-testid="traveling-token"]')).toBeNull();
+  });
+
+  it('unmounting mid-flight cleans up its RAF/timer without a state-update-after-unmount warning', () => {
+    const { rerender, unmount } = render(<Plate {...baseProps({ events: [] })} />);
+    act(() => {
+      rerender(<Plate {...baseProps({ events: [movedEvent] })} />);
+    });
+
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    unmount();
+    act(() => {
+      vi.advanceTimersByTime(2000);
+    });
+    expect(errorSpy).not.toHaveBeenCalled();
+    errorSpy.mockRestore();
+  });
+
+  it('data-motion="instant" zero-durations the transition', () => {
+    const { rerender, container } = render(
+      <Plate {...baseProps({ events: [], motion: 'instant' })} />,
+    );
+    act(() => {
+      rerender(<Plate {...baseProps({ events: [movedEvent], motion: 'instant' })} />);
+    });
+    const token = container.querySelector('[data-testid="traveling-token"]') as HTMLElement;
+    expect(token).not.toBeNull();
+    expect(token.style.transition).toContain('0ms');
+    // Still cleans up on its own (cleanup timer floors at the 400ms post-arrival buffer).
+    act(() => {
+      vi.advanceTimersByTime(400);
+    });
+    expect(container.querySelector('[data-testid="traveling-token"]')).toBeNull();
+  });
+});
+
 describe('MapView: side panel world <-> place mode', () => {
   it('starts in world mode and switches to place mode on a location click', () => {
     vi.mocked(computeProjections).mockImplementation(() =>
@@ -393,6 +533,18 @@ describe('MapView: side panel world <-> place mode', () => {
 
     fireEvent.click(screen.getByTestId('map-plate'));
     expect(useStore.getState().selection.place).toBeNull();
+  });
+});
+
+describe('MapView: legend mortal-density swatch is a plain dot, not a glyph', () => {
+  it('renders a colored dot span for the mortal-density legend row', () => {
+    vi.mocked(computeProjections).mockImplementation(() =>
+      makeProjections(makeWorld({ zeus: agent({ location: 'olympus' }) })),
+    );
+    render(<MapView />);
+    const dot = screen.getByTestId('legend-density-dot');
+    expect(dot.tagName).toBe('SPAN');
+    expect(dot.querySelector('svg')).toBeNull();
   });
 });
 

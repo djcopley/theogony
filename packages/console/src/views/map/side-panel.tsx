@@ -2,6 +2,7 @@ import type { AgentId, Scenario, WorldState } from '@theogony/core';
 import type { WorshipProjection } from '@theogony/core';
 import type { AgentBadgeProps, Faction, Outcome } from '../../ds';
 import { AgentBadge, DEITY_GLYPHS, Glyph, OutcomeChip, StatDelta } from '../../ds';
+import { locationFaction, topWorshipGod } from './derive';
 import type { Intent } from './intent-arrows';
 import { locationGlyph } from './location-glyph';
 
@@ -96,22 +97,6 @@ function IntentRow({
       )}
     </div>
   );
-}
-
-function topWorshipGod(shares: Record<AgentId, number> | undefined): [AgentId | null, number] {
-  if (!shares) {
-    return [null, 0];
-  }
-  let best: AgentId | null = null;
-  let bestShare = -1;
-  for (const god of Object.keys(shares).sort()) {
-    const share = shares[god] ?? 0;
-    if (share > bestShare) {
-      bestShare = share;
-      best = god;
-    }
-  }
-  return [best, Math.max(0, bestShare)];
 }
 
 export interface SidePanelProps {
@@ -297,12 +282,12 @@ function WorldBody({
               .sort()
               .filter((aid) => world.agents[aid]?.alive && world.agents[aid]?.location === id)
               .map((aid) => actorBadge(aid, world));
-            const [topGod, share] = topWorshipGod(state?.worship);
+            const [, share] = topWorshipGod(state?.worship);
             const kind =
               !state || state.population <= 0
                 ? 'divine seat'
                 : `${state.population} mortals · ${Math.round(share * 100)}% worship`;
-            const dominantFaction = (topGod ? world.agents[topGod]?.faction : 'none') ?? 'none';
+            const dominantFaction = locationFaction(id, world);
             return (
               <div key={id} style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--s-2)' }}>

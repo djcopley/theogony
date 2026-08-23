@@ -2,7 +2,8 @@ import type { AgentId, Scenario, SimEvent, WorldState } from '@theogony/core';
 import { useEffect, useRef, useState } from 'react';
 import type { Prefs } from '../../data/store';
 import type { AgentBadgeProps, Faction } from '../../ds';
-import { AgentBadge, DEITY_GLYPHS, Glyph, LocationNode, SYSTEM_GLYPHS } from '../../ds';
+import { AgentBadge, DEITY_GLYPHS, LocationNode } from '../../ds';
+import { locationFaction } from './derive';
 import type { Intent } from './intent-arrows';
 import { IntentArrows } from './intent-arrows';
 import { locationGlyph } from './location-glyph';
@@ -281,7 +282,7 @@ export function Plate({
             return null;
           }
           const occupants = occupantsByLocation[id] ?? [];
-          const dominant = occupants[0]?.faction ?? 'none';
+          const dominant = locationFaction(id, world);
           return (
             <LocationNode
               key={id}
@@ -401,7 +402,17 @@ function Legend({
           font: 'var(--w-regular) var(--size-data-s) / var(--lh-data-s) var(--font-sans)',
         }}
       >
-        <Glyph name={SYSTEM_GLYPHS.worship} size={10} />
+        <span
+          aria-hidden="true"
+          data-testid="legend-density-dot"
+          style={{
+            display: 'inline-block',
+            width: 8,
+            height: 8,
+            borderRadius: '50%',
+            background: 'color-mix(in oklab, var(--n-7) 60%, transparent)',
+          }}
+        />
         mortal density
       </button>
     </div>
