@@ -1,5 +1,6 @@
 import { useStore } from '../data/store';
 import type { ViewKey } from '../data/store';
+import { InspectorView } from './inspector';
 import { LogView } from './log';
 import { RosterView } from './roster';
 
@@ -40,6 +41,8 @@ export function ViewSwitch() {
       return <RosterView />;
     case 'log':
       return <LogView />;
+    case 'inspector':
+      return <InspectorView />;
     default:
       return <Placeholder view={view} />;
   }
