@@ -2,10 +2,12 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   AgentBadge,
+  EventRow,
   GLYPH_PATHS,
   Glyph,
   InterventionControl,
   LocationNode,
+  OUTCOME_STYLE,
   OutcomeChip,
   StatDelta,
   TrustEdge,
@@ -108,6 +110,34 @@ describe('OutcomeChip', () => {
       cleanup();
     },
   );
+});
+
+describe('EventRow', () => {
+  it('colors the left edge bar by outcome', () => {
+    const { container: upheld } = render(<EventRow verb="acts" outcome="upheld" />);
+    const upheldBar = upheld.firstElementChild?.firstElementChild as HTMLElement;
+    expect(upheldBar.style.background).toBe(OUTCOME_STYLE.upheld.bar);
+    cleanup();
+
+    const { container: conflict } = render(<EventRow verb="acts" outcome="conflict" />);
+    const conflictBar = conflict.firstElementChild?.firstElementChild as HTMLElement;
+    expect(conflictBar.style.background).toBe(OUTCOME_STYLE.conflict.bar);
+  });
+
+  it('interference forces the bar amber regardless of outcome, and still renders the outcome chip', () => {
+    render(<EventRow verb="acts" outcome="upheld" interference eventId="ev_1_0" />);
+    const bar = screen.getByText('acts').closest('[role]')?.firstElementChild as HTMLElement;
+    expect(bar.style.background).toBe('var(--pending)');
+    expect(screen.getByText('operator')).toBeInTheDocument();
+    expect(screen.getByText('upheld')).toBeInTheDocument();
+  });
+
+  it('defaults interference to false, leaving the outcome-driven bar untouched', () => {
+    render(<EventRow verb="acts" outcome="conflict" />);
+    const bar = screen.getByText('acts').closest('[role]')?.firstElementChild as HTMLElement;
+    expect(bar.style.background).toBe(OUTCOME_STYLE.conflict.bar);
+    expect(screen.queryByText('operator')).not.toBeInTheDocument();
+  });
 });
 
 describe('LocationNode', () => {

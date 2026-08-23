@@ -130,7 +130,11 @@ export function RosterView() {
       .sort((a, b) => (b.deathTick as number) - (a.deathTick as number));
     const dead = recentlyDead[0];
     if (dead?.deathTick != null) {
-      const byRegion = proj.worship.byRegion;
+      // The "vacancy" is the region the dead god held AS OF DEATH, not as of the (possibly much
+      // later) selected tick — worship keeps drifting after a death, so folding at `tick` could
+      // point at a region the dead god never actually held much worship in.
+      const byRegion = computeProjections(scenario, events, branch, dead.deathTick).worship
+        .byRegion;
       let topRegion: string | null = null;
       let topShare = -1;
       for (const loc of Object.keys(byRegion).sort()) {

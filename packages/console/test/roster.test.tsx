@@ -258,6 +258,45 @@ describe('death alert footer', () => {
     ).toBeInTheDocument();
   });
 
+  it('pins the vacancy region at the death tick, not the (later) selected tick', () => {
+    const deathTick = 402;
+    const world = makeWorld({
+      ares: agent({ id: 'ares', name: 'Ares', alive: false, domain: 'war' }),
+      athena: agent({ id: 'athena', name: 'Athena' }),
+    });
+    useStore.setState({
+      events: [
+        makeEvent({ tick: deathTick, seq: 0, type: 'agent.died', actor: 'ares', target: 'ares' }),
+        makeEvent({
+          tick: 414,
+          seq: 0,
+          type: 'agent.moved',
+          actor: 'athena',
+          payload: { from: 'olympus', to: 'war' },
+        }),
+      ],
+    });
+    // At death, ares's top-worship region was `war`. By the selected tick, worship has drifted
+    // so `olympus` now reads higher for ares (a dead god obviously isn't earning worship, but
+    // this stands in for any worship drift between death and now) — the footer must still
+    // name `war`, matching Athena's move into it, not `olympus`.
+    const atSelectedTick = makeProjections(world, {
+      worship: { byRegion: { war: { ares: 0.1 }, olympus: { ares: 0.9 } }, total: {} },
+    });
+    const atDeathTick = makeProjections(world, {
+      worship: { byRegion: { war: { ares: 0.9 }, olympus: { ares: 0.1 } }, total: {} },
+    });
+    vi.mocked(computeProjections).mockImplementation((_s, _e, _b, t) =>
+      t === deathTick ? atDeathTick : atSelectedTick,
+    );
+    render(<RosterView />);
+    expect(
+      screen.getByText(
+        'Ares died at t402. war is unclaimed: Athena moved toward the vacancy at t414.',
+      ),
+    ).toBeInTheDocument();
+  });
+
   it('reads gracefully with zero contenders', () => {
     const world = makeWorld({
       ares: agent({ id: 'ares', name: 'Ares', alive: false, domain: 'war' }),
