@@ -2,6 +2,7 @@ import { useStore } from '../data/store';
 import type { ViewKey } from '../data/store';
 import { InspectorView } from './inspector';
 import { LogView } from './log';
+import { MapView } from './map';
 import { RosterView } from './roster';
 
 /* View switch. Roster and log (Task 16) render their real views; the rest
@@ -37,6 +38,8 @@ function Placeholder({ view }: { view: ViewKey }) {
 export function ViewSwitch() {
   const view = useStore((s) => s.selection.view);
   switch (view) {
+    case 'map':
+      return <MapView />;
     case 'roster':
       return <RosterView />;
     case 'log':

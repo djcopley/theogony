@@ -46,21 +46,27 @@
       "connections": { "thebes": 1 },
       "capacity": null,
       "properties": {},
-      "population": 0
+      "population": 0,
+      "x": 50,
+      "y": 18
     },
     "thebes": {
       "name": "Thebes",
       "connections": { "olympus": 1, "tartarus": 2 },
       "capacity": null,
       "properties": {},
-      "population": 1000
+      "population": 1000,
+      "x": 30,
+      "y": 70
     },
     "tartarus": {
       "name": "Tartarus",
       "connections": { "thebes": 2 },
       "capacity": null,
       "properties": { "isolated": true },
-      "population": 0
+      "population": 0,
+      "x": 80,
+      "y": 72
     }
   },
   "trust": {

@@ -25,6 +25,11 @@ export const LocationConfigSchema = z
     capacity: z.number().nullable(),
     properties: z.record(z.string(), z.union([z.number(), z.boolean(), z.string()])),
     population: z.number(),
+    /** Console map layout (Task 18): position as a percentage of the plate, 0-100. Additive and
+     * optional — engine/simulation logic never reads these; a location without them falls back
+     * to a computed layout (see console `src/views/map/plate.tsx`). */
+    x: z.number().min(0).max(100).optional(),
+    y: z.number().min(0).max(100).optional(),
   })
   .strict();
 
