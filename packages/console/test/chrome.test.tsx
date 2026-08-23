@@ -100,6 +100,31 @@ describe('TopBar transport', () => {
     const back = screen.getByTitle('Review earlier ticks with the timeline');
     expect(back).toBeDisabled();
   });
+
+  it('leaves step/play enabled while following the live tick', () => {
+    useStore.setState({ tick: 418, liveTick: 418 });
+    render(<TopBar />);
+    expect(screen.getByTitle('Step one tick')).not.toBeDisabled();
+    expect(screen.getByTitle('Play / hold the run')).not.toBeDisabled();
+    expect(screen.queryByText(/reviewing t/)).toBeNull();
+  });
+
+  it('disables step/play with the read-only-replay refusal while reviewing, and shows the return-to-live chip', () => {
+    useStore.setState({ tick: 410, liveTick: 418 });
+    render(<TopBar />);
+    const refusal = 'Replay is read-only while the simulation is running. Return to live to step.';
+    const disabledButtons = screen.getAllByTitle(refusal);
+    expect(disabledButtons).toHaveLength(2); // step + play
+    for (const button of disabledButtons) {
+      expect(button).toBeDisabled();
+    }
+
+    const chip = screen.getByText('reviewing t410 — return to live');
+    expect(useStore.getState().tick).toBe(410);
+    chip.click();
+    expect(useStore.getState().tick).toBe(418);
+    expect(useStore.getState().following).toBe(true);
+  });
 });
 
 describe('Banner copy per run status', () => {

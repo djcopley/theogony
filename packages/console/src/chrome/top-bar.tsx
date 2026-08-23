@@ -45,20 +45,28 @@ function Rule() {
   return <div style={{ width: 1, alignSelf: 'stretch', background: 'var(--border-hair)' }} />;
 }
 
+/** Refusal-voice copy for the read-only-while-reviewing state (design's replay-read-only
+ * pattern, adapted): one present-tense sentence explaining why, then how to undo it. */
+const REVIEWING_REFUSAL =
+  'Replay is read-only while the simulation is running. Return to live to step.';
+
 export function TopBar() {
   const runId = useStore((s) => s.runId);
   const branch = useStore((s) => s.branch);
   const tick = useStore((s) => s.tick);
+  const liveTick = useStore((s) => s.liveTick);
   const phase = useStore((s) => s.phase);
   const runStatus = useStore((s) => s.runStatus);
   const scenario = useStore((s) => s.scenario);
   const events = useStore((s) => s.events);
   const tokens = useStore((s) => s.tokens);
   const setSelection = useStore((s) => s.setSelection);
+  const returnToLive = useStore((s) => s.returnToLive);
 
   const [speedIdx, setSpeedIdx] = useState(0);
   const speed = SPEEDS[speedIdx % SPEEDS.length] ?? SPEEDS[0];
   const playing = runStatus === 'active';
+  const reviewing = tick < liveTick;
 
   const divergenceCount = useMemo(() => {
     if (!scenario || !branch) {
@@ -133,9 +141,9 @@ export function TopBar() {
         <button
           type="button"
           onClick={togglePlay}
-          disabled={!runId}
-          title="Play / hold the run"
-          style={transportButtonStyle(!runId)}
+          disabled={!runId || reviewing}
+          title={reviewing ? REVIEWING_REFUSAL : 'Play / hold the run'}
+          style={transportButtonStyle(!runId || reviewing)}
         >
           <Glyph name={playing ? SYSTEM_GLYPHS.pause : SYSTEM_GLYPHS.play} size={16} />
           <span>{playing ? 'hold' : 'run'}</span>
@@ -143,9 +151,9 @@ export function TopBar() {
         <button
           type="button"
           onClick={step}
-          disabled={!runId}
-          title="Step one tick"
-          style={transportButtonStyle(!runId)}
+          disabled={!runId || reviewing}
+          title={reviewing ? REVIEWING_REFUSAL : 'Step one tick'}
+          style={transportButtonStyle(!runId || reviewing)}
         >
           <Glyph name={SYSTEM_GLYPHS.step} size={16} />
         </button>
@@ -158,6 +166,28 @@ export function TopBar() {
         >
           {speed?.label ?? '1x'}
         </button>
+        {reviewing && (
+          <button
+            type="button"
+            onClick={returnToLive}
+            className="pn-mono"
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: 4,
+              minHeight: 28,
+              padding: '0 var(--s-3)',
+              border: 'var(--line-1) solid var(--conflict-line)',
+              borderRadius: 'var(--r-1)',
+              background: 'var(--conflict-fill)',
+              color: 'var(--conflict-hi)',
+              cursor: 'pointer',
+              fontSize: 'var(--size-data-s)',
+            }}
+          >
+            reviewing t{tick} — return to live
+          </button>
+        )}
       </div>
 
       <Rule />

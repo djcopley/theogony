@@ -1,7 +1,7 @@
-import { displayPhase } from '@theogony/core';
 import { useEffect, useRef } from 'react';
 import { Banner } from './chrome/banner';
 import { Rail } from './chrome/rail';
+import { Timeline } from './chrome/timeline';
 import { TopBar } from './chrome/top-bar';
 import { api } from './data/api';
 import { adoptRun } from './data/boot';
@@ -12,15 +12,13 @@ import { EmptyView } from './views/empty';
 import { ViewSwitch } from './views/index';
 
 /* Root app shell (design-notes §1): 4-row grid `44px auto 1fr 86px` — top bar / banner /
-   main region (rail + content) / bottom timeline placeholder (Task 19 builds the real
-   scrubber). Boots by asking the server if a run already exists; if so it adopts the latest
-   and opens the WS feed, otherwise it shows the empty-state run configurator. */
+   main region (rail + content) / bottom timeline scrubber (Task 19). Boots by asking the
+   server if a run already exists; if so it adopts the latest and opens the WS feed, otherwise
+   it shows the empty-state run configurator. */
 
 export function App() {
   const runId = useStore((s) => s.runId);
   const branch = useStore((s) => s.branch);
-  const tick = useStore((s) => s.tick);
-  const phase = useStore((s) => s.phase);
   const prefs = useStore((s) => s.prefs);
   const applyEvents = useStore((s) => s.applyEvents);
   const applyStatus = useStore((s) => s.applyStatus);
@@ -66,8 +64,6 @@ export function App() {
     };
   }, [runId, branch, applyEvents, applyStatus]);
 
-  const displayPhaseLabel = phase ? displayPhase(phase) : 'no run';
-
   return (
     <div
       data-theme={prefs.theme}
@@ -91,21 +87,7 @@ export function App() {
         {runId ? <ViewSwitch /> : <EmptyView />}
       </div>
 
-      <div
-        style={{
-          borderTop: 'var(--line-1) solid var(--border-line)',
-          background: 'var(--surface-panel)',
-          display: 'flex',
-          alignItems: 'center',
-          padding: '0 var(--pad-x)',
-          gap: 'var(--s-4)',
-        }}
-      >
-        <span className="pn-label">timeline</span>
-        <span className="pn-mono" style={{ color: 'var(--text-muted)' }}>
-          t{tick} · {displayPhaseLabel}
-        </span>
-      </div>
+      <Timeline />
     </div>
   );
 }

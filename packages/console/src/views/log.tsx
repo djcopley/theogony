@@ -5,7 +5,7 @@ import { computeProjections } from '../data/projections';
 import { useStore } from '../data/store';
 import type { AgentBadgeProps, Faction, Outcome } from '../ds';
 import { AgentBadge, DEITY_GLYPHS, EventRow } from '../ds';
-import { VERB_MAP } from './verbs';
+import { HOUSEKEEPING_TYPES, VERB_MAP } from './verbs';
 
 /* Event log view (Task 16 RULING — the design fixture has no log screen, but the DS ships
    `EventRow` and the readme's five-view canon includes "log"; built in the design's visual
@@ -27,12 +27,6 @@ const OUTCOME_FILTERS: ('all' | Outcome)[] = [
   'violation',
   'neutral',
 ];
-
-/** Event types that are `visibility.kind === 'hidden'` AND pure engine housekeeping — noise the
- * operator almost never wants. Every other hidden event (still filtered to `hidden` at the
- * `visibility` level) is ground truth the operator may want to see, so it stays in by default;
- * only these two are gated behind the `housekeeping` toggle. */
-const HOUSEKEEPING_TYPES = new Set(['tick.phase', 'agent.selected']);
 
 /** Outcome mapping per the brief's exact table: `action.resolved` reads its own `ok`/`failed`
  * payload, `action.declared` is always pending (an intent with no resolution yet), `oath.broken`

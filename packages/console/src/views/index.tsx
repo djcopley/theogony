@@ -1,12 +1,13 @@
 import { useStore } from '../data/store';
 import type { ViewKey } from '../data/store';
+import { DiffView } from './diff';
 import { InspectorView } from './inspector';
 import { LogView } from './log';
 import { MapView } from './map';
 import { RosterView } from './roster';
 
-/* View switch. Roster and log (Task 16) render their real views; the rest
-   (map/inspector/graph/myth/levers/diff) stay Task-15 placeholders until Tasks 17–21 land. */
+/* View switch. Roster, log, inspector, map, and diff (Tasks 16-19) render their real views;
+   the rest (graph/myth/levers) stay Task-15 placeholders until Tasks 20-21 land. */
 
 const VIEW_LABELS: Record<ViewKey, string> = {
   map: 'world map',
@@ -46,6 +47,8 @@ export function ViewSwitch() {
       return <LogView />;
     case 'inspector':
       return <InspectorView />;
+    case 'diff':
+      return <DiffView />;
     default:
       return <Placeholder view={view} />;
   }
