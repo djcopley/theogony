@@ -263,7 +263,8 @@ export function createHttpApp(opts: HttpOptions): express.Express {
         factionCount,
         tiers,
         // Not part of ScenarioSchema (Task 12); the console's alarm/empty-state copy uses the
-        // same fixture-derived default the design specifies (§2.8/§4).
+        // same fixture-derived default the design specifies (§2.8/§4). Kept in sync by hand
+        // with `DIVERGENCE_THRESHOLD` in packages/console/src/chrome/top-bar.tsx.
         divergenceThreshold: 2,
       };
     });

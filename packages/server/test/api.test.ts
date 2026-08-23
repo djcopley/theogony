@@ -99,6 +99,13 @@ describe('HTTP API', () => {
       expect.objectContaining({ id: 'triad', name: 'The Triad', agentCount: 3 }),
     );
 
+    const scenarioRes = await request(app).get('/api/runs/triad/scenario').expect(200);
+    expect(scenarioRes.body).toMatchObject({ id: 'triad', name: 'The Triad' });
+    expect(Array.isArray(scenarioRes.body.agents)).toBe(true);
+    expect(scenarioRes.body.agents).toHaveLength(3);
+
+    await request(app).get('/api/runs/no-such-run/scenario').expect(404);
+
     const fateRes = await request(app).get('/api/fate-cards').expect(200);
     expect(Array.isArray(fateRes.body)).toBe(true);
     expect(fateRes.body.length).toBeGreaterThan(0);

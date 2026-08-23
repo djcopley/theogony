@@ -1,8 +1,10 @@
 import { useStore } from '../data/store';
 import { AgentBadge, Glyph, SYSTEM_GLYPHS } from '../ds';
 
-/* Banner row, per design-notes §2.9. Hidden entirely for `running`/`empty` — only
-   loading/stalled/equilibrium show a banner. Copy is verbatim from the design. */
+/* Banner row, per design-notes §2.9. Hidden entirely for `running`/`empty`/a plain
+   operator-initiated pause — loading/stalled/budget-paused/equilibrium show a banner. Copy is
+   verbatim from the design where the design defines it; the budget-pause case is a Task 15
+   fix-round addition (the design fixture never modeled a token-ceiling pause). */
 
 const STALLED_CAUSE_COPY: Record<string, string> = {
   auth: 'Provider authentication failed. This is not thinking — the tick cannot resolve until credentials are fixed.',
@@ -12,6 +14,16 @@ const STALLED_CAUSE_COPY: Record<string, string> = {
     'The model call errored. This is not thinking — the tick cannot resolve until the call returns.',
   'cost-ceiling':
     'The run hit its token ceiling. This is not thinking — the tick cannot resolve until the ceiling is raised.',
+};
+
+/** Copy for `runStatus === 'paused'` WITH a `stalledCause` — a budget hold, not an error, so it
+ * gets the amber/pending tone rather than red (see `packages/engine/src/tick/machine.ts`'s
+ * `pauseForBudget`/`resumeIfPossible`: this is the only cause a real `paused` status carries
+ * today, but the map stays keyed by cause for forward compatibility). A plain operator-initiated
+ * pause (`paused` with no `stalledCause`) still renders no banner — see the `runStatus ===
+ * 'paused'` branch below. */
+const PAUSED_CAUSE_COPY: Record<string, string> = {
+  'cost-ceiling': 'Run paused: the token ceiling was reached. Raise the ceiling to resume.',
 };
 
 function bannerStyle(bg: string, fg: string, line: string) {
@@ -58,6 +70,25 @@ export function Banner() {
           }}
         >
           stalled
+        </span>
+        <span style={{ fontSize: 'var(--size-data-m)' }}>{message}</span>
+      </div>
+    );
+  }
+
+  if (runStatus === 'paused' && stalledCause) {
+    const message = PAUSED_CAUSE_COPY[stalledCause] ?? STALLED_CAUSE_COPY[stalledCause];
+    return (
+      <div style={bannerStyle('var(--pending-fill)', 'var(--pending-hi)', 'var(--pending-line)')}>
+        <Glyph name={SYSTEM_GLYPHS.pending} size={16} />
+        <span
+          style={{
+            fontWeight: 'var(--w-bold)',
+            textTransform: 'uppercase',
+            fontSize: 'var(--size-data-s)',
+          }}
+        >
+          paused
         </span>
         <span style={{ fontSize: 'var(--size-data-m)' }}>{message}</span>
       </div>

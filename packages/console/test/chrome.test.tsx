@@ -134,6 +134,30 @@ describe('Banner copy per run status', () => {
     expect(screen.getByText(/quota exhausted/)).toBeInTheDocument();
   });
 
+  it('renders an amber budget-pause banner for a cost-ceiling paused run', () => {
+    useStore.setState({
+      runStatus: 'paused',
+      stalledCause: 'cost-ceiling',
+      agents: [{ agent: 'zeus', state: 'declared' }],
+    });
+    render(<Banner />);
+    expect(screen.getByText('paused')).toBeInTheDocument();
+    const message = screen.getByText(/token ceiling was reached/);
+    expect(message).toBeInTheDocument();
+    expect(message.textContent).toContain('Raise the ceiling to resume');
+  });
+
+  it('renders nothing for a plain operator-initiated pause (no stalledCause)', () => {
+    useStore.setState({
+      runStatus: 'paused',
+      stalledCause: undefined,
+      agents: [{ agent: 'zeus', state: 'declared' }],
+      equilibrium: false,
+    });
+    const { container } = render(<Banner />);
+    expect(container.firstChild).toBeNull();
+  });
+
   it('shows the equilibrium banner with a link to levers', () => {
     useStore.setState({ runStatus: 'active', agents: [], equilibrium: true });
     render(<Banner />);

@@ -37,6 +37,8 @@ const SPEEDS: { label: '1x' | '2x' | '4x'; delayMs: number }[] = [
   { label: '4x', delayMs: 350 },
 ];
 
+// Design fixture default (design-notes §2.8/§4); kept in sync by hand with the
+// `divergenceThreshold` literal in packages/server/src/http.ts's `/api/scenarios` handler.
 const DIVERGENCE_THRESHOLD = 2;
 
 function Rule() {
