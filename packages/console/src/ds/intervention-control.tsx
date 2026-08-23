@@ -56,7 +56,12 @@ export interface InterventionControlProps {
   onArm?: () => void;
   onCommit?: () => void;
   onCancel?: () => void;
-  hint?: string;
+  hint?: string | undefined;
+  /** Additive (not part of the design bundle's original contract, same pattern as EventRow's
+   * `interference` prop): an inline refusal-voice error line shown in the armed body when a
+   * commit fails and the control drops back to `armed` rather than advancing to `committed`
+   * (Task 20's "Errors -> back to armed with an inline error line" rule). */
+  error?: string | undefined;
 }
 
 export function InterventionControl({
@@ -72,6 +77,7 @@ export function InterventionControl({
   onCommit,
   onCancel,
   hint,
+  error,
 }: InterventionControlProps) {
   const t = LEVER_TONE[tone] ?? LEVER_TONE.neutral;
   const armed = state === 'armed';
@@ -186,6 +192,14 @@ export function InterventionControl({
               >
                 {consequence}
               </span>
+            </div>
+          )}
+          {error && (
+            <div
+              className="pn-mono"
+              style={{ fontSize: 'var(--size-data-s)', color: 'var(--conflict-hi)' }}
+            >
+              {error}
             </div>
           )}
           <div style={{ display: 'flex', gap: 'var(--s-3)' }}>

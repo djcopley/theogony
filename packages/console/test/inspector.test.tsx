@@ -322,7 +322,9 @@ describe('trust & oaths tab', () => {
     const trust: TrustMatrix = { trust: { zeus: { hermes: 0.5 } }, debt: {} };
     setup(makeProjections({ trust }), 'trust');
     render(<InspectorView />);
-    expect(screen.getByText('Hermes')).toBeInTheDocument();
+    // 'Hermes' now also appears as an <option> in the rail's whisper-recipient select — assert
+    // presence, not uniqueness.
+    expect(screen.getAllByText('Hermes').length).toBeGreaterThan(0);
     expect(
       screen.getByText('No oaths held. This agent has never bound itself.'),
     ).toBeInTheDocument();
@@ -363,13 +365,13 @@ describe('ledger tab', () => {
 });
 
 describe('rail', () => {
-  it('renders both levers blocked with the placeholder reason', () => {
+  it('renders the whisper and possession levers live, prefilled to the inspected agent', () => {
     setup(makeProjections());
     render(<InspectorView />);
     expect(screen.getByText('Whisper to Zeus')).toBeInTheDocument();
     expect(screen.getByText('Take possession of Zeus')).toBeInTheDocument();
-    expect(screen.getAllByText('levers arrive with the intervention panel')).toHaveLength(2);
-    expect(screen.getAllByText('blocked')).toHaveLength(2);
+    // Task 20 wires these to the real intervention client — no more hardcoded blocked reason.
+    expect(screen.queryByText('levers arrive with the intervention panel')).not.toBeInTheDocument();
   });
 
   it('shows the no-portrait placeholder', () => {

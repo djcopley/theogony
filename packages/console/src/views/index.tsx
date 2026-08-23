@@ -2,8 +2,10 @@ import { useStore } from '../data/store';
 import type { ViewKey } from '../data/store';
 import { DiffView } from './diff';
 import { InspectorView } from './inspector';
+import { LeversView } from './levers/index';
 import { LogView } from './log';
 import { MapView } from './map';
+import { MythView } from './myth';
 import { RosterView } from './roster';
 
 /* View switch. Roster, log, inspector, map, and diff (Tasks 16-19) render their real views;
@@ -49,6 +51,10 @@ export function ViewSwitch() {
       return <InspectorView />;
     case 'diff':
       return <DiffView />;
+    case 'myth':
+      return <MythView />;
+    case 'levers':
+      return <LeversView />;
     default:
       return <Placeholder view={view} />;
   }

@@ -1,16 +1,19 @@
 import type { AgentState } from '@theogony/core';
-import { InterventionControl } from '../../ds';
+import { useMemo } from 'react';
+import { computeProjections } from '../../data/projections';
+import { useStore } from '../../data/store';
+import { PossessLever, WhisperLever } from '../levers/composer';
 
 /* Right rail (300px), per design-notes §2.3: portrait placeholder, at-a-glance key/values, and
-   the two inspector-panel levers. Both levers render `blocked` with the stated reason until
-   Task 20 wires the intervention client — the props/copy here are already final, only the
-   handlers change. */
+   the two inspector-panel levers. These reuse the exact `WhisperLever`/`PossessLever`
+   components the levers panel (Task 20) renders, with the recipient/target agent prefilled and
+   locked to the inspected agent — "Whisper to {Name}" / "Take possession of {Name}" (design-
+   notes §4's inspector-panel copy). Possession stays the console's only action composer
+   (Spec §5 non-goal): this is the same `PossessLever`, not a second one. */
 
 interface Props {
   agent: AgentState;
 }
-
-const BLOCKED_REASON = 'levers arrive with the intervention panel';
 
 function kv(label: string, value: string) {
   return (
@@ -32,6 +35,19 @@ function kv(label: string, value: string) {
 }
 
 export function InspectorRail({ agent }: Props) {
+  const runId = useStore((s) => s.runId);
+  const scenario = useStore((s) => s.scenario);
+  const branch = useStore((s) => s.branch);
+  const tick = useStore((s) => s.tick);
+  const events = useStore((s) => s.events);
+
+  const world = useMemo(() => {
+    if (!scenario || !branch) {
+      return null;
+    }
+    return computeProjections(scenario, events, branch, tick).world;
+  }, [scenario, events, branch, tick]);
+
   return (
     <div
       className="pn-scroll"
@@ -81,22 +97,12 @@ export function InspectorRail({ agent }: Props) {
         }}
       >
         <span className="pn-label">levers on this agent</span>
-        <InterventionControl
-          label={`Whisper to ${agent.name}`}
-          glyph="caduceus"
-          tone="caution"
-          state="blocked"
-          blockedReason={BLOCKED_REASON}
-          consequence={`${agent.name} receives one message this tick from a sender of your choosing. The message is marked operator-injected in the inspector, and nowhere else.`}
-        />
-        <InterventionControl
-          label={`Take possession of ${agent.name}`}
-          glyph="eye-target"
-          tone="violating"
-          state="blocked"
-          blockedReason={BLOCKED_REASON}
-          consequence={`The console becomes ${agent.name}'s action composer for one tick. Every other agent still reads the action as ${agent.name}'s own. Irreversible.`}
-        />
+        {world && (
+          <>
+            <WhisperLever world={world} runId={runId} defaultTo={agent.id} />
+            <PossessLever world={world} runId={runId} defaultAgent={agent.id} />
+          </>
+        )}
       </div>
     </div>
   );
