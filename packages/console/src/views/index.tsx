@@ -1,9 +1,10 @@
 import { useStore } from '../data/store';
 import type { ViewKey } from '../data/store';
+import { LogView } from './log';
+import { RosterView } from './roster';
 
-/* View switch (Task 15 placeholder). Renders one `.pn-panel` per view key with just the view's
-   `pn-label` heading — the real views (map/roster/log/inspector/graph/myth/levers/diff) land
-   in Tasks 16–21. This proves the rail/selection wiring end to end. */
+/* View switch. Roster and log (Task 16) render their real views; the rest
+   (map/inspector/graph/myth/levers/diff) stay Task-15 placeholders until Tasks 17–21 land. */
 
 const VIEW_LABELS: Record<ViewKey, string> = {
   map: 'world map',
@@ -16,8 +17,7 @@ const VIEW_LABELS: Record<ViewKey, string> = {
   diff: 'branch diff',
 };
 
-export function ViewSwitch() {
-  const view = useStore((s) => s.selection.view);
+function Placeholder({ view }: { view: ViewKey }) {
   return (
     <div
       className="pn-panel pn-scroll"
@@ -31,4 +31,16 @@ export function ViewSwitch() {
       <span className="pn-label">{VIEW_LABELS[view]}</span>
     </div>
   );
+}
+
+export function ViewSwitch() {
+  const view = useStore((s) => s.selection.view);
+  switch (view) {
+    case 'roster':
+      return <RosterView />;
+    case 'log':
+      return <LogView />;
+    default:
+      return <Placeholder view={view} />;
+  }
 }

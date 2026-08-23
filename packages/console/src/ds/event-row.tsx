@@ -104,6 +104,11 @@ export interface EventRowProps {
   selected?: boolean;
   onSelect?: MouseEventHandler<HTMLDivElement>;
   showId?: boolean;
+  /** Operator interference (Spec §B3.7): additive, defaults false so every existing call site
+   * keeps its outcome-driven bar. When true, the left edge turns amber regardless of outcome and
+   * a mono `operator` tag renders next to the event id — divine interference must read as
+   * visually distinct from an ordinary agent action everywhere it appears in the log. */
+  interference?: boolean;
 }
 
 export function EventRow({
@@ -118,6 +123,7 @@ export function EventRow({
   selected = false,
   onSelect,
   showId = true,
+  interference = false,
 }: EventRowProps) {
   const o = OUTCOME_STYLE[outcome] ?? OUTCOME_STYLE.neutral;
   return (
@@ -145,7 +151,13 @@ export function EventRow({
         if (!selected) e.currentTarget.style.background = 'transparent';
       }}
     >
-      <span style={{ alignSelf: 'stretch', background: o.bar, borderRadius: '0 1px 1px 0' }} />
+      <span
+        style={{
+          alignSelf: 'stretch',
+          background: interference ? 'var(--pending)' : o.bar,
+          borderRadius: '0 1px 1px 0',
+        }}
+      />
       <span
         className="pn-mono"
         style={{ fontSize: 'var(--size-data-s)', color: 'var(--text-muted)' }}
@@ -175,12 +187,30 @@ export function EventRow({
         {detail && <span style={{ color: 'var(--text-inactive)' }}> {detail}</span>}
       </span>
       <OutcomeChip outcome={outcome} />
-      {showId && (
-        <span
-          className="pn-mono"
-          style={{ fontSize: 'var(--size-data-s)', color: 'var(--text-inactive)' }}
-        >
-          {eventId}
+      {(showId || interference) && (
+        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+          {interference && (
+            <span
+              className="pn-mono"
+              style={{
+                fontSize: 'var(--size-data-s)',
+                fontWeight: 'var(--w-bold)',
+                letterSpacing: 'var(--track-label)',
+                textTransform: 'uppercase',
+                color: 'var(--pending-hi)',
+              }}
+            >
+              operator
+            </span>
+          )}
+          {showId && (
+            <span
+              className="pn-mono"
+              style={{ fontSize: 'var(--size-data-s)', color: 'var(--text-inactive)' }}
+            >
+              {eventId}
+            </span>
+          )}
         </span>
       )}
     </div>
