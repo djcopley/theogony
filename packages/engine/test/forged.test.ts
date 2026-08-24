@@ -454,6 +454,49 @@ describe('forging, end to end through the engine', () => {
     expect(merged.has('forged.0.test-bolt')).toBe(true);
     expect(merged.size).toBe(staticTools.size + 1);
   });
+
+  it('Important 7: a malformed tool.forged payload is skipped, not thrown — matching ' +
+    "foldWorld's tolerant-skip treatment of the same event type", () => {
+    const events = [
+      {
+        runId: 'r',
+        branchId: 'b',
+        tick: 0,
+        seq: 0,
+        type: 'tool.forged',
+        actor: 'zeus',
+        target: 'forged.0.test-bolt',
+        location: null,
+        visibility: { kind: 'public' as const },
+        // The pre-Task-13 speculative payload shape (`{agent, tool}`, a bare tool id) — not a
+        // full ForgedToolSpec, so `ForgedToolSpecSchema.safeParse` fails on it.
+        payload: { agent: 'zeus', tool: 'send-message' },
+        intervention: false,
+      },
+      {
+        runId: 'r',
+        branchId: 'b',
+        tick: 1,
+        seq: 0,
+        type: 'tool.forged',
+        actor: 'hera',
+        target: 'forged.1.test-good',
+        location: null,
+        visibility: { kind: 'public' as const },
+        payload: { agent: 'hera', spec: { ...baseSpec(), id: 'forged.1.test-good' } },
+        intervention: false,
+      },
+    ];
+    let merged: ReturnType<typeof projectForgedTools> | undefined;
+    expect(() => {
+      merged = projectForgedTools(events, staticTools);
+    }).not.toThrow();
+    // The malformed event is skipped entirely; the well-formed one right after it still lands —
+    // one bad row doesn't poison the whole projection.
+    expect(merged?.has('forged.0.test-bolt')).toBe(false);
+    expect(merged?.has('forged.1.test-good')).toBe(true);
+    expect(merged?.size).toBe(staticTools.size + 1);
+  });
 });
 
 // ---------------------------------------------------------------------------

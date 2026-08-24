@@ -218,8 +218,18 @@ export function projectForgedTools(
     .filter((e) => e.type === 'tool.forged')
     .sort((a, b) => a.tick - b.tick || a.seq - b.seq);
   for (const ev of forged) {
-    const payload = ev.payload as { agent: string; spec: unknown };
-    const spec = ForgedToolSpecSchema.parse(payload.spec);
+    const payload = ev.payload as { agent?: unknown; spec?: unknown };
+    // Important 7: matches `foldWorld`'s `tool.forged` case (core/projections/world.ts) —
+    // `foldWorld` already safeParse-skips a malformed `tool.forged` payload rather than crashing
+    // the fold, but this projection (a separate read path over the same event type, since a
+    // forged tool's runtime behaviour isn't representable in `WorldState`) still hard-`.parse()`d
+    // it, so a log with one malformed `tool.forged` event crashed `assemble()`/tool resolution
+    // even though the world fold tolerated it fine. Skip, don't throw.
+    const parsed = ForgedToolSpecSchema.safeParse(payload.spec);
+    if (!parsed.success) {
+      continue;
+    }
+    const spec = parsed.data;
     merged.set(spec.id, materializeForgedTool(spec, staticTools));
   }
   return merged;
