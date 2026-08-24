@@ -314,11 +314,22 @@ export function TopBar() {
           lineHeight: 1.3,
         }}
       >
-        <span>{tokens.perTick} tok/tick</span>
-        <span>{tokens.total} tok run</span>
+        <span>{formatTokens(tokens.perTick)} tokens/tick</span>
+        <span>{formatTokens(tokens.total)} tokens run</span>
       </div>
     </div>
   );
+}
+
+function formatTokens(value: number): string {
+  const abs = Math.abs(value);
+  if (abs >= 1_000_000) return `${trimZero(value / 1_000_000)}M`;
+  if (abs >= 1_000) return `${trimZero(value / 1_000)}k`;
+  return String(value);
+}
+
+function trimZero(value: number): string {
+  return value.toFixed(1).replace(/\.0$/, '');
 }
 
 function resetButtonStyle(armed: boolean): CSSProperties {
