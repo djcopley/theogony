@@ -13,5 +13,5 @@ design notes).
 Agent portraits: ancient sculpture photographs from
 [Wikimedia Commons](https://commons.wikimedia.org), loaded at runtime through
 `Special:FilePath` (no binaries are vendored). Mapped per agent in
-`src/views/inspector/portrait.tsx`; each plate credits its source file in-app, linking back to
+`src/views/agents/portrait.tsx`; each plate credits its source file in-app, linking back to
 the Commons file page where the photograph's own licence and author are recorded.

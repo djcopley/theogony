@@ -64,6 +64,7 @@ export function TopBar() {
   const events = useStore((s) => s.events);
   const tokens = useStore((s) => s.tokens);
   const setSelection = useStore((s) => s.setSelection);
+  const setAgentSort = useStore((s) => s.setAgentSort);
   const returnToLive = useStore((s) => s.returnToLive);
 
   const [speedIdx, setSpeedIdx] = useState(0);
@@ -251,7 +252,12 @@ export function TopBar() {
         <button
           type="button"
           title="Pantheon false-belief count against threshold"
-          onClick={() => setSelection({ view: 'roster' })}
+          onClick={() => {
+            /* The alarm's whole job is to point at the agents that are wrong, so it lands on the
+               agents table already sorted by divergence. */
+            setAgentSort('divergence');
+            setSelection({ view: 'agents', level: 'list' });
+          }}
           style={{
             display: 'flex',
             alignItems: 'center',

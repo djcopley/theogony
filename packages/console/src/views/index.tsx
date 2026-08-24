@@ -1,22 +1,20 @@
 import { useStore } from '../data/store';
 import type { ViewKey } from '../data/store';
+import { AgentsView } from './agents/index';
 import { DiffView } from './diff';
 import { GraphView } from './graph';
-import { InspectorView } from './inspector';
 import { LeversView } from './levers/index';
 import { LogView } from './log';
 import { MapView } from './map';
 import { MythView } from './myth';
-import { RosterView } from './roster';
 
-/* View switch. Every view now renders its real implementation (Task 21 lands the last one,
-   the relationship graph). */
+/* View switch — one entry per rail destination. The roster and the agent inspector are no longer
+   separate destinations: they are the two levels of `agents` (see views/agents/index.tsx). */
 
 const VIEW_LABELS: Record<ViewKey, string> = {
   map: 'world map',
-  roster: 'roster',
   log: 'event log',
-  inspector: 'agent inspector',
+  agents: 'agents',
   graph: 'relationship graph',
   myth: 'myth feed',
   levers: 'levers',
@@ -44,12 +42,10 @@ export function ViewSwitch() {
   switch (view) {
     case 'map':
       return <MapView />;
-    case 'roster':
-      return <RosterView />;
     case 'log':
       return <LogView />;
-    case 'inspector':
-      return <InspectorView />;
+    case 'agents':
+      return <AgentsView />;
     case 'diff':
       return <DiffView />;
     case 'graph':

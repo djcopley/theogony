@@ -1,23 +1,29 @@
 import type { AgentId, SimEvent } from '@theogony/core';
-import { useMemo, useState } from 'react';
-import { computeProjections } from '../data/projections';
-import { useStore } from '../data/store';
-import type { Faction } from '../ds';
-import { AgentBadge, DEITY_GLYPHS, Glyph, SYSTEM_GLYPHS, StatDelta, powerLevel } from '../ds';
+import { useMemo } from 'react';
+import { computeProjections } from '../../data/projections';
+import type { AgentSort } from '../../data/store';
+import { useStore } from '../../data/store';
+import type { Faction } from '../../ds';
+import { AgentBadge, DEITY_GLYPHS, Glyph, SYSTEM_GLYPHS, StatDelta, powerLevel } from '../../ds';
 
-/* Roster view, per design-notes §2.2 exactly: 34px header (count + sort toggles), 28px column
-   header row, scrollable 8-column rows, fixed death-alert footer. Everything derives from the
-   world/worship/divergence projections at the console's *selected* tick, folded tick-over-tick
-   for the StatDelta deltas — see data/projections.ts's memo. */
+/* The agents table — level one of the agents view. 34px header (count + sort toggles), 28px
+   column header row, scrollable rows, fixed death-alert footer. A row is a drill-down, not a
+   jump: clicking one opens that agent's detail inside this same view (`store.openAgent`), which
+   is why the rows carry a chevron. Everything derives from the world/worship/divergence
+   projections at the console's *selected* tick, folded tick-over-tick for the StatDelta deltas —
+   see data/projections.ts's memo.
 
-type SortKey = 'worship' | 'power' | 'divergence' | 'oaths';
+   The sort lives in the store rather than local state so the top bar's divergence alarm can open
+   this table already sorted by divergence — the alarm's whole job is to point at the agents that
+   are wrong. */
 
-const SORT_KEYS: SortKey[] = ['worship', 'power', 'divergence', 'oaths'];
+const SORT_KEYS: AgentSort[] = ['worship', 'power', 'divergence', 'oaths'];
 
 /** A death within this many ticks of the selected tick still gets the roster footer alert. */
 const DEATH_ALERT_WINDOW = 20;
 
-const GRID = '1.5fr 1.1fr 1fr 76px 96px auto auto 0.9fr';
+const GRID =
+  'minmax(0, 1.5fr) minmax(0, 1.1fr) minmax(0, 1fr) 76px 96px auto auto minmax(0, 0.9fr) 12px';
 
 interface Row {
   id: AgentId;
@@ -70,14 +76,15 @@ function joinNames(names: string[]): { list: string; verb: string } {
   };
 }
 
-export function RosterView() {
+export function AgentTable() {
   const scenario = useStore((s) => s.scenario);
   const events = useStore((s) => s.events);
   const branch = useStore((s) => s.branch);
   const tick = useStore((s) => s.tick);
   const selectedAgent = useStore((s) => s.selection.agent);
-  const setSelection = useStore((s) => s.setSelection);
-  const [sort, setSort] = useState<SortKey>('power');
+  const openAgent = useStore((s) => s.openAgent);
+  const sort = useStore((s) => s.agentSort);
+  const setSort = useStore((s) => s.setAgentSort);
 
   const data = useMemo(() => {
     if (!scenario || !branch) {
@@ -184,7 +191,7 @@ export function RosterView() {
         className="pn-panel"
         style={{ flex: 1, margin: 'var(--s-4)', padding: 'var(--panel-pad)' }}
       >
-        <span className="pn-label">roster</span>
+        <span className="pn-label">agents</span>
       </div>
     );
   }
@@ -215,12 +222,15 @@ export function RosterView() {
           borderBottom: 'var(--line-1) solid var(--border-hair)',
         }}
       >
-        <span className="pn-label">roster</span>
+        <span className="pn-label">agents</span>
         <span
           className="pn-mono"
           style={{ color: 'var(--text-muted)', fontSize: 'var(--size-data-s)' }}
         >
           {liveCount} live · {deadCount} dead
+        </span>
+        <span style={{ fontSize: 'var(--size-data-s)', color: 'var(--text-inactive)' }}>
+          select an agent to open its detail
         </span>
         <div style={{ flex: 1 }} />
         <span className="pn-label">sort</span>
@@ -266,6 +276,7 @@ export function RosterView() {
         <span>divergence</span>
         <span>oaths</span>
         <span>model tier</span>
+        <span />
       </div>
 
       {/* Rows */}
@@ -273,15 +284,15 @@ export function RosterView() {
         {rows.map((row) => (
           <div
             key={row.id}
-            onClick={() => setSelection({ view: 'inspector', agent: row.id })}
+            onClick={() => openAgent(row.id)}
             onKeyDown={(e) => {
               if (e.key === 'Enter' || e.key === ' ') {
-                setSelection({ view: 'inspector', agent: row.id });
+                openAgent(row.id);
               }
             }}
-            // biome-ignore lint/a11y/useSemanticElements: an 8-column grid row (agent/domain/
-            // location/power/worship/divergence/oaths/tier) isn't expressible as a <button>'s
-            // content model; role="button" + a key handler keeps it keyboard-operable instead.
+            // biome-ignore lint/a11y/useSemanticElements: a nine-column grid row (agent/domain/
+            // location/power/worship/divergence/oaths/tier/chevron) isn't expressible as a
+            // <button>'s content model; role="button" + a key handler keeps it keyboard-operable.
             role="button"
             tabIndex={0}
             style={{
@@ -344,6 +355,9 @@ export function RosterView() {
             </span>
             <span className="pn-mono" style={{ color: 'var(--text-muted)' }}>
               {row.modelTier}
+            </span>
+            <span className="pn-mono" style={{ color: 'var(--text-inactive)' }}>
+              ›
             </span>
           </div>
         ))}

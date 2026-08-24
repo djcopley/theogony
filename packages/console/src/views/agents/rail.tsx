@@ -5,7 +5,7 @@ import { useStore } from '../../data/store';
 import { PossessLever, WhisperLever } from '../levers/composer';
 import { AgentPortrait } from './portrait';
 
-/* Right rail (300px), per design-notes §2.3: portrait placeholder, at-a-glance key/values, and
+/* Right rail (240–300px column of the agents view's detail level), per design-notes §2.3: portrait placeholder, at-a-glance key/values, and
    the two inspector-panel levers. These reuse the exact `WhisperLever`/`PossessLever`
    components the levers panel (Task 20) renders, with the recipient/target agent prefilled and
    locked to the inspected agent — "Whisper to {Name}" / "Take possession of {Name}" (design-
@@ -53,9 +53,9 @@ export function InspectorRail({ agent }: Props) {
     <div
       className="pn-scroll"
       style={{
-        width: 300,
-        minWidth: 300,
-        borderLeft: 'var(--line-1) solid var(--border-hair)',
+        minWidth: 0,
+        borderLeft: 'var(--line-1) solid var(--border-line)',
+        background: 'var(--surface-panel)',
         display: 'flex',
         flexDirection: 'column',
         overflow: 'auto',

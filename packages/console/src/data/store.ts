@@ -8,7 +8,17 @@ import type { BranchInfo, RunStatus } from './api';
    scrubbing). Nothing here re-implements simulation logic — projections.ts folds `events` with
    the real @theogony/core folds; this file only decides *which* events/tick to fold at. */
 
-export type ViewKey = 'map' | 'roster' | 'log' | 'inspector' | 'graph' | 'myth' | 'levers' | 'diff';
+export type ViewKey = 'map' | 'log' | 'agents' | 'graph' | 'myth' | 'levers' | 'diff';
+
+/* The agents view is two levels deep: the table of every agent, and one agent's detail. They are
+   one rail entry and one view key, so a row click is a drill-down rather than a jump to a
+   different screen (design: `state.level`). */
+export type AgentLevel = 'list' | 'detail';
+
+export type AgentSort = 'worship' | 'power' | 'divergence' | 'oaths';
+
+/** The log's `show` filter — the design's five buttons, in their order. */
+export type LogFilter = 'all' | 'failed' | 'oaths' | 'messages' | 'interference';
 
 export interface AgentThinkState {
   agent: AgentId;
@@ -21,6 +31,7 @@ export interface Selection {
   agent: AgentId | null;
   place: string | null;
   tab: string | null;
+  level: AgentLevel;
 }
 
 export interface Prefs {
@@ -93,6 +104,15 @@ export interface StoreState {
    * backward). Not part of the spec'd shape but needed to implement it. */
   following: boolean;
   equilibrium: boolean;
+  /** Record-inspector stack, deepest last. Each entry is a `records.ts` ref (`event:ev_418_3`,
+   * `oath:oath_71b`, …). Empty means the drawer is closed. A stack rather than a single ref so
+   * following a link out of one record (an oath an event touches, the tool call behind it) can
+   * be walked back with esc. */
+  detail: string[];
+  /** The log row the record drawer was opened from — highlighted while the drawer is open. */
+  logSelection: string | null;
+  logFilter: LogFilter;
+  agentSort: AgentSort;
 
   adoptRun(payload: AdoptRunPayload): void;
   applyStatus(status: RunStatus): void;
@@ -106,12 +126,32 @@ export interface StoreState {
   /** Replaces the events for one branch wholesale — used when the console loads a branch's
    * full event log over HTTP after a branch switch (see data/projections.ts's doc comment). */
   setBranchEvents(branch: BranchId, events: SimEvent[]): void;
+  /** Drills into one agent's detail inside the agents view, optionally at a named tab. Closes the
+   * record drawer: the drawer's inspector jumps land here, and leaving a record for the agent it
+   * belongs to is a departure from the record, not a layer on top of it. */
+  openAgent(agent: AgentId, tab?: string): void;
+  backToAgentList(): void;
+  /** Pushes a record onto the drawer stack. */
+  openRecord(ref: string): void;
+  popRecord(): void;
+  closeRecords(): void;
+  /** An event is a log entry first: opening one lands in the log, at that row, with the record
+   * drawer open beside it. Clears the `show` filter so the row is never hidden by it. */
+  openEventInLog(ref: string): void;
+  setLogFilter(filter: LogFilter): void;
+  setAgentSort(sort: AgentSort): void;
   reset(): void;
 }
 
 const initialPrefs: Prefs = { theme: 'dark', density: 'compact', motion: 'motion' };
 
-const initialSelection: Selection = { view: 'map', agent: null, place: null, tab: null };
+const initialSelection: Selection = {
+  view: 'map',
+  agent: null,
+  place: null,
+  tab: null,
+  level: 'list',
+};
 
 function emptyState(): Omit<
   StoreState,
@@ -125,6 +165,14 @@ function emptyState(): Omit<
   | 'setBranches'
   | 'setBranch'
   | 'setBranchEvents'
+  | 'openAgent'
+  | 'backToAgentList'
+  | 'openRecord'
+  | 'popRecord'
+  | 'closeRecords'
+  | 'openEventInLog'
+  | 'setLogFilter'
+  | 'setAgentSort'
   | 'reset'
 > {
   return {
@@ -146,6 +194,10 @@ function emptyState(): Omit<
     prefs: initialPrefs,
     following: true,
     equilibrium: false,
+    detail: [],
+    logSelection: null,
+    logFilter: 'all',
+    agentSort: 'power',
   };
 }
 
@@ -243,6 +295,52 @@ export const useStore = create<StoreState>((set, get) => ({
       events,
       equilibrium: computeEquilibrium(events, state.branch, state.liveTick),
     });
+  },
+
+  openAgent(agent, tab) {
+    set((state) => ({
+      selection: {
+        ...state.selection,
+        view: 'agents',
+        level: 'detail',
+        agent,
+        tab: tab ?? state.selection.tab,
+      },
+      detail: [],
+    }));
+  },
+
+  backToAgentList() {
+    set((state) => ({ selection: { ...state.selection, view: 'agents', level: 'list' } }));
+  },
+
+  openRecord(ref) {
+    set((state) => ({ detail: [...state.detail, ref] }));
+  },
+
+  popRecord() {
+    set((state) => ({ detail: state.detail.slice(0, -1) }));
+  },
+
+  closeRecords() {
+    set({ detail: [], logSelection: null });
+  },
+
+  openEventInLog(ref) {
+    set((state) => ({
+      selection: { ...state.selection, view: 'log' },
+      logSelection: ref,
+      logFilter: 'all',
+      detail: [ref],
+    }));
+  },
+
+  setLogFilter(filter) {
+    set({ logFilter: filter });
+  },
+
+  setAgentSort(sort) {
+    set({ agentSort: sort });
   },
 
   reset() {

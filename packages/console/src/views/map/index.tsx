@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { computeProjections } from '../../data/projections';
+import { refForEventId } from '../../data/records';
 import { useStore } from '../../data/store';
 import { deriveIntents } from './intent-arrows';
 import { locationPositions } from './plate';
@@ -19,6 +20,8 @@ export function MapView() {
   const liveTick = useStore((s) => s.liveTick);
   const selection = useStore((s) => s.selection);
   const setSelection = useStore((s) => s.setSelection);
+  const openAgent = useStore((s) => s.openAgent);
+  const openEventInLog = useStore((s) => s.openEventInLog);
   const motion = useStore((s) => s.prefs.motion);
 
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
@@ -75,7 +78,7 @@ export function MapView() {
           setSelection({ place: id });
         }}
         onClearSelection={() => setSelection({ place: null })}
-        onSelectAgent={(agentId) => setSelection({ view: 'inspector', agent: agentId })}
+        onSelectAgent={openAgent}
         showIntentOverlay={showIntentOverlay}
         showMortalDensity={showMortalDensity}
         onToggleIntentOverlay={() => setShowIntentOverlay((v) => !v)}
@@ -94,7 +97,8 @@ export function MapView() {
         intents={intents}
         selectedPlace={selection.place}
         tick={tick}
-        onSelectAgent={(agentId) => setSelection({ view: 'inspector', agent: agentId })}
+        onSelectAgent={openAgent}
+        onSelectIntent={(eventId) => openEventInLog(refForEventId(eventId))}
       />
     </div>
   );

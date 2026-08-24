@@ -1,11 +1,14 @@
 import type { AgentId, SimEvent, TickPhase } from '@theogony/core';
 import { displayPhase } from '@theogony/core';
+import { refForEventId } from '../../data/records';
+import { useStore } from '../../data/store';
 import { VERB_MAP } from '../verbs';
 
 /* Intent & tools tab: what this agent declared at the selected tick, whether it resolved, and
    every tool call it made this tick. Reuses the log view's event-type -> verb-word map
    (src/views/verbs.ts) so a declared intent reads the same "declares -> {tool}" shape the log
-   uses for the same event. */
+   uses for the same event. The declaration's id and each tool-call card open the record drawer,
+   so the same event can be read here or in the log without either surface owning it. */
 
 interface Props {
   agent: AgentId;
@@ -29,6 +32,7 @@ function declaredTarget(ev: SimEvent): string | null {
 }
 
 export function IntentTab({ agent, tick, phase, events }: Props) {
+  const openRecord = useStore((s) => s.openRecord);
   const declared = events
     .filter((e) => e.tick === tick && e.actor === agent && e.type === 'action.declared')
     .sort((a, b) => a.seq - b.seq);
@@ -100,12 +104,23 @@ export function IntentTab({ agent, tick, phase, events }: Props) {
             <h3 style={{ margin: 0, font: 'var(--w-bold) var(--size-h3) / 1.2 var(--font-sans)' }}>
               {VERB_MAP[primary.type] ?? primary.type} → {declaredTarget(primary) ?? '—'}
             </h3>
-            <span
+            <button
+              type="button"
+              onClick={() => openRecord(refForEventId(`ev_${primary.tick}_${primary.seq}`))}
+              title="Open this event"
               className="pn-mono"
-              style={{ color: 'var(--text-muted)', fontSize: 'var(--size-data-s)' }}
+              style={{
+                padding: 0,
+                background: 'transparent',
+                border: 0,
+                borderBottom: 'var(--line-1) solid var(--border-strong)',
+                color: 'var(--text-muted)',
+                fontSize: 'var(--size-data-s)',
+                cursor: 'pointer',
+              }}
             >
               ev_{primary.tick}_{primary.seq}
-            </span>
+            </button>
           </div>
         ) : (
           <div style={{ marginTop: 'var(--s-2)', color: 'var(--text-muted)' }}>
@@ -146,15 +161,22 @@ export function IntentTab({ agent, tick, phase, events }: Props) {
         >
           {toolCalls.length === 0 && <span style={{ color: 'var(--text-muted)' }}>—</span>}
           {toolCalls.map((tc) => (
-            <div
+            <button
               key={tc.id}
+              type="button"
+              onClick={() => openRecord(`tool:${tc.id}`)}
+              title="Open this tool call"
               style={{
                 border: 'var(--line-1) solid var(--border-hair)',
                 borderRadius: 'var(--r-2)',
                 padding: 'var(--s-3)',
+                background: 'var(--surface-panel)',
                 display: 'flex',
                 flexDirection: 'column',
+                alignItems: 'flex-start',
                 gap: 4,
+                textAlign: 'left',
+                cursor: 'pointer',
               }}
             >
               <span className="pn-mono" style={{ fontWeight: 'var(--w-bold)' }}>
@@ -179,7 +201,7 @@ export function IntentTab({ agent, tick, phase, events }: Props) {
               >
                 {tc.result}
               </span>
-            </div>
+            </button>
           ))}
         </div>
       </div>

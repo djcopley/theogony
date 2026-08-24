@@ -130,7 +130,7 @@ describe('TopBar divergence alarm', () => {
     expect(alarm.style.background).toBe('transparent');
   });
 
-  it('lights red at the threshold and routes to roster on click', () => {
+  it('lights red at the threshold and routes to the agents table on click', () => {
     mockDivergenceTotal = 3;
     render(<TopBar />);
     const alarm = screen.getByTitle('Pantheon false-belief count against threshold');
@@ -139,7 +139,9 @@ describe('TopBar divergence alarm', () => {
 
     expect(useStore.getState().selection.view).toBe('map');
     alarm.click();
-    expect(useStore.getState().selection.view).toBe('roster');
+    expect(useStore.getState().selection.view).toBe('agents');
+    expect(useStore.getState().selection.level).toBe('list');
+    expect(useStore.getState().agentSort).toBe('divergence');
   });
 });
 

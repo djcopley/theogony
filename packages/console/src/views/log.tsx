@@ -2,15 +2,20 @@ import { useVirtualizer } from '@tanstack/react-virtual';
 import type { AgentId, SimEvent, WorldState } from '@theogony/core';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { computeProjections } from '../data/projections';
+import { eventOutcome, eventRef } from '../data/records';
+import type { LogFilter } from '../data/store';
 import { useStore } from '../data/store';
-import type { AgentBadgeProps, Faction, Outcome } from '../ds';
-import { AgentBadge, DEITY_GLYPHS, EventRow } from '../ds';
+import type { AgentBadgeProps, Faction } from '../ds';
+import { DEITY_GLYPHS, EventRow } from '../ds';
 import { HOUSEKEEPING_TYPES, VERB_MAP } from './verbs';
 
-/* Event log view (Task 16 RULING — the design fixture has no log screen, but the DS ships
-   `EventRow` and the readme's five-view canon includes "log"; built in the design's visual
-   language, one `EventRow` per event). Virtualized with @tanstack/react-virtual so a 5k+ event
-   branch only ever mounts a small DOM window. */
+/* Event log — the run's spine, and the surface every event link in the console lands on.
+
+   The log is the canonical home of an event: opening one from the map, the myth feed or the
+   interference panel switches here, selects that row and opens the record drawer beside it, so
+   there is exactly one place an event is read. Filters are the design's five `show` buttons plus
+   the housekeeping escape hatch (engine bookkeeping is excluded by default and can be shown).
+   Virtualized with @tanstack/react-virtual so a 5k+ event branch only mounts a small window. */
 
 // Fixed row-height estimate rather than reading `--row-h` (a density-dependent CSS var): the
 // virtualizer needs a JS number up front, and re-measuring per row would require
@@ -19,36 +24,44 @@ import { HOUSEKEEPING_TYPES, VERB_MAP } from './verbs';
 // slightly loose scroll range, never a broken one.
 const ROW_HEIGHT = 34;
 
-const OUTCOME_FILTERS: ('all' | Outcome)[] = [
-  'all',
-  'upheld',
-  'pending',
-  'conflict',
-  'violation',
-  'neutral',
+/** The drawer's width — the rows give it back as right margin rather than sliding under it, so a
+ * selected row stays fully readable next to the record it opened. */
+const DRAWER_WIDTH = 460;
+
+const FILTERS: { key: LogFilter; label: string }[] = [
+  { key: 'all', label: 'all' },
+  { key: 'failed', label: 'failed' },
+  { key: 'oaths', label: 'oaths' },
+  { key: 'messages', label: 'messages' },
+  { key: 'interference', label: 'interference' },
 ];
 
-/** Outcome mapping per the brief's exact table: `action.resolved` reads its own `ok`/`failed`
- * payload, `action.declared` is always pending (an intent with no resolution yet), `oath.broken`
- * is a violation; everything else is neutral. */
-function eventOutcome(ev: SimEvent): Outcome {
-  if (ev.type === 'action.resolved') {
-    const outcome = (ev.payload as { outcome?: 'ok' | 'failed' }).outcome;
-    return outcome === 'ok' ? 'upheld' : outcome === 'failed' ? 'conflict' : 'neutral';
+/** Every entity in every surface renders its raw id — the log's actor badge included. A `null`
+ * actor (system/mortals/fate events) gets a neutral badge rather than being hidden: "the fates"
+ * reads as coherent with the myth register without pretending an agent acted. */
+function actorBadgeProps(actor: AgentId | null, world: WorldState | null): AgentBadgeProps {
+  if (!actor) {
+    return { name: 'the fates', faction: 'none', showPower: false };
   }
-  if (ev.type === 'action.declared') {
-    return 'pending';
-  }
-  if (ev.type === 'oath.broken') {
-    return 'violation';
-  }
-  return 'neutral';
+  const agent = world?.agents[actor];
+  const glyph = DEITY_GLYPHS[actor]?.glyph;
+  return {
+    name: agent?.name ?? actor,
+    faction: (agent?.faction ?? 'none') as Faction,
+    showPower: false,
+    ...(glyph ? { glyph } : {}),
+  };
 }
 
-function deriveTarget(ev: SimEvent): string | null {
-  if (ev.target) {
-    return ev.target;
+function deriveTarget(ev: SimEvent, world: WorldState | null): string | null {
+  const raw = ev.target ?? rawTarget(ev);
+  if (!raw) {
+    return null;
   }
+  return world?.agents[raw]?.name ?? world?.locations[raw]?.name ?? raw;
+}
+
+function rawTarget(ev: SimEvent): string | null {
   const p = ev.payload as Record<string, unknown>;
   switch (ev.type) {
     case 'agent.moved':
@@ -73,21 +86,55 @@ function deriveTarget(ev: SimEvent): string | null {
   }
 }
 
-/** Every entity in every surface renders its raw id — the log's actor badge included. A `null`
- * actor (system/mortals/fate events) gets a neutral badge rather than being hidden: "the fates"
- * reads as coherent with the myth register without pretending an agent acted. */
-function actorBadgeProps(actor: AgentId | null, world: WorldState | null): AgentBadgeProps {
-  if (!actor) {
-    return { name: 'the fates', faction: 'none', showPower: false };
+/** The dim trailing clause on a row — the one detail that makes the row worth opening. */
+function rowDetail(ev: SimEvent): string | null {
+  const p = ev.payload as Record<string, unknown>;
+  if (ev.type === 'action.declared' && p.args && Object.keys(p.args).length > 0) {
+    return JSON.stringify(p.args);
   }
-  const agent = world?.agents[actor];
-  const glyph = DEITY_GLYPHS[actor]?.glyph;
-  return {
-    name: agent?.name ?? actor,
-    faction: (agent?.faction ?? 'none') as Faction,
-    showPower: false,
-    ...(glyph ? { glyph } : {}),
-  };
+  if (ev.type === 'action.resolved' && typeof p.reason === 'string') {
+    return p.reason;
+  }
+  if (ev.type === 'message.sent' && typeof p.provenance === 'string') {
+    return p.provenance === 'genuine' ? null : p.provenance;
+  }
+  return null;
+}
+
+/** Does this event touch an oath the world knows about? */
+function touchesOath(ev: SimEvent, world: WorldState | null): boolean {
+  if (ev.type.startsWith('oath.')) {
+    return true;
+  }
+  if (!world) {
+    return false;
+  }
+  const p = ev.payload as Record<string, unknown>;
+  return [ev.target, p.oath, p.oathId].some(
+    (id) => typeof id === 'string' && world.oaths.some((o) => o.id === id),
+  );
+}
+
+function matchesFilter(
+  ev: SimEvent,
+  filter: LogFilter,
+  world: WorldState | null,
+  events: SimEvent[],
+): boolean {
+  switch (filter) {
+    case 'failed': {
+      const outcome = eventOutcome(ev, events);
+      return outcome === 'conflict' || outcome === 'violation';
+    }
+    case 'oaths':
+      return touchesOath(ev, world);
+    case 'messages':
+      return ev.type === 'message.sent';
+    case 'interference':
+      return ev.intervention;
+    default:
+      return true;
+  }
 }
 
 export function LogView() {
@@ -96,12 +143,12 @@ export function LogView() {
   const branch = useStore((s) => s.branch);
   const tick = useStore((s) => s.tick);
   const liveTick = useStore((s) => s.liveTick);
-  const setSelection = useStore((s) => s.setSelection);
-  const selectedAgent = useStore((s) => s.selection.agent);
+  const filter = useStore((s) => s.logFilter);
+  const setLogFilter = useStore((s) => s.setLogFilter);
+  const logSelection = useStore((s) => s.logSelection);
+  const openEventInLog = useStore((s) => s.openEventInLog);
+  const drawerOpen = useStore((s) => s.detail.length > 0);
 
-  const [agentFilter, setAgentFilter] = useState<Set<AgentId>>(new Set());
-  const [outcomeFilter, setOutcomeFilter] = useState<'all' | Outcome>('all');
-  const [interferenceOnly, setInterferenceOnly] = useState(false);
   const [housekeeping, setHousekeeping] = useState(false);
   const [following, setFollowing] = useState(true);
 
@@ -114,8 +161,6 @@ export function LogView() {
     return computeProjections(scenario, events, branch, tick).world;
   }, [scenario, events, branch, tick]);
 
-  const allAgentIds = useMemo(() => (world ? Object.keys(world.agents).sort() : []), [world]);
-
   const branchEvents = useMemo(
     () =>
       events
@@ -124,23 +169,19 @@ export function LogView() {
     [events, branch, tick],
   );
 
-  const filtered = useMemo(() => {
-    return branchEvents.filter((ev) => {
-      if (ev.visibility.kind === 'hidden' && !housekeeping && HOUSEKEEPING_TYPES.has(ev.type)) {
-        return false;
-      }
-      if (interferenceOnly && !ev.intervention) {
-        return false;
-      }
-      if (agentFilter.size > 0 && (!ev.actor || !agentFilter.has(ev.actor))) {
-        return false;
-      }
-      if (outcomeFilter !== 'all' && eventOutcome(ev) !== outcomeFilter) {
-        return false;
-      }
-      return true;
-    });
-  }, [branchEvents, housekeeping, interferenceOnly, agentFilter, outcomeFilter]);
+  const shown = useMemo(
+    () =>
+      branchEvents.filter(
+        (ev) =>
+          !(ev.visibility.kind === 'hidden' && !housekeeping && HOUSEKEEPING_TYPES.has(ev.type)),
+      ),
+    [branchEvents, housekeeping],
+  );
+
+  const filtered = useMemo(
+    () => shown.filter((ev) => matchesFilter(ev, filter, world, branchEvents)),
+    [shown, filter, world, branchEvents],
+  );
 
   const virtualizer = useVirtualizer({
     count: filtered.length,
@@ -177,18 +218,6 @@ export function LogView() {
     setFollowing(atBottom);
   };
 
-  const toggleAgent = (id: AgentId) => {
-    setAgentFilter((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) {
-        next.delete(id);
-      } else {
-        next.add(id);
-      }
-      return next;
-    });
-  };
-
   return (
     <div
       className="pn-panel"
@@ -201,96 +230,34 @@ export function LogView() {
         overflow: 'hidden',
       }}
     >
-      {/* Filter strip */}
       <div
         style={{
           display: 'flex',
           alignItems: 'center',
-          flexWrap: 'wrap',
           gap: 'var(--s-3)',
-          padding: 'var(--s-2) var(--pad-x)',
+          height: 34,
+          minHeight: 34,
+          padding: '0 var(--panel-pad)',
           borderBottom: 'var(--line-1) solid var(--border-hair)',
+          background: 'var(--surface-panel)',
+          overflow: 'hidden',
         }}
       >
-        <span className="pn-label">event log</span>
-
-        <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
-          {allAgentIds.map((id) => {
-            const agent = world?.agents[id];
-            const active = agentFilter.has(id);
-            const glyph = DEITY_GLYPHS[id]?.glyph;
-            return (
-              <AgentBadge
-                key={id}
-                name={agent?.name ?? id}
-                faction={(agent?.faction ?? 'none') as Faction}
-                {...(glyph ? { glyph } : {})}
-                size="inline"
-                showPower={false}
-                selected={active}
-                onClick={() => toggleAgent(id)}
-              />
-            );
-          })}
-        </div>
-
-        <select
-          aria-label="outcome"
-          value={outcomeFilter}
-          onChange={(e) => setOutcomeFilter(e.target.value as 'all' | Outcome)}
+        <span className="pn-label" style={{ flex: '0 0 auto' }}>
+          event log
+        </span>
+        <span
+          className="pn-mono"
           style={{
-            background: 'var(--surface-inset)',
-            color: 'var(--text-primary)',
-            border: 'var(--line-1) solid var(--border-hair)',
-            borderRadius: 'var(--r-1)',
-            fontSize: 'var(--size-data-s)',
-            padding: '2px 6px',
-          }}
-        >
-          {OUTCOME_FILTERS.map((o) => (
-            <option key={o} value={o}>
-              {o}
-            </option>
-          ))}
-        </select>
-
-        <label
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: 4,
+            flex: '0 0 auto',
             fontSize: 'var(--size-data-s)',
             color: 'var(--text-muted)',
-            cursor: 'pointer',
           }}
         >
-          <input
-            type="checkbox"
-            checked={interferenceOnly}
-            onChange={(e) => setInterferenceOnly(e.target.checked)}
-          />
-          interference only
-        </label>
+          {filtered.length} of {shown.length} events
+        </span>
 
-        <label
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: 4,
-            fontSize: 'var(--size-data-s)',
-            color: 'var(--text-muted)',
-            cursor: 'pointer',
-          }}
-        >
-          <input
-            type="checkbox"
-            checked={housekeeping}
-            onChange={(e) => setHousekeeping(e.target.checked)}
-          />
-          housekeeping
-        </label>
-
-        <div style={{ flex: 1 }} />
+        <div style={{ flex: 1, minWidth: 'var(--s-3)' }} />
 
         {!following && (
           <button
@@ -298,72 +265,134 @@ export function LogView() {
             onClick={() => setFollowing(true)}
             className="pn-mono"
             style={{
-              background: 'none',
-              border: 'var(--line-1) solid var(--border-hair)',
+              flex: '0 0 auto',
+              height: 20,
+              padding: '0 var(--s-3)',
+              background: 'transparent',
+              border: 'var(--line-1) solid var(--border-strong)',
               borderRadius: 'var(--r-1)',
               color: 'var(--text-muted)',
               fontSize: 'var(--size-data-s)',
-              padding: '2px 8px',
               cursor: 'pointer',
             }}
           >
             resume following
           </button>
         )}
+        <button
+          type="button"
+          onClick={() => setHousekeeping((v) => !v)}
+          title="Engine bookkeeping events — phase markers and agent selection"
+          className="pn-mono"
+          style={{
+            flex: '0 0 auto',
+            height: 20,
+            padding: '0 var(--s-3)',
+            background: housekeeping ? 'var(--surface-selected)' : 'transparent',
+            border: 'var(--line-1) solid var(--border-strong)',
+            borderRadius: 'var(--r-1)',
+            color: housekeeping ? 'var(--text-primary)' : 'var(--text-muted)',
+            fontSize: 'var(--size-data-s)',
+            cursor: 'pointer',
+          }}
+        >
+          housekeeping
+        </button>
+
+        <span className="pn-label" style={{ flex: '0 0 auto' }}>
+          show
+        </span>
+        <div style={{ flex: '0 0 auto', display: 'flex', alignItems: 'center', gap: 3 }}>
+          {FILTERS.map((f) => {
+            const active = filter === f.key;
+            return (
+              <button
+                key={f.key}
+                type="button"
+                onClick={() => setLogFilter(f.key)}
+                style={{
+                  height: 20,
+                  padding: '0 var(--s-3)',
+                  background: active ? 'var(--surface-selected)' : 'transparent',
+                  border: 'var(--line-1) solid var(--border-strong)',
+                  borderRadius: 'var(--r-1)',
+                  color: active ? 'var(--text-primary)' : 'var(--text-muted)',
+                  font: 'var(--w-bold) var(--size-data-s) / 1 var(--font-sans)',
+                  letterSpacing: 'var(--track-label)',
+                  textTransform: 'uppercase',
+                  whiteSpace: 'nowrap',
+                  cursor: 'pointer',
+                }}
+              >
+                {f.label}
+              </button>
+            );
+          })}
+        </div>
       </div>
 
-      {/* Virtualized row list */}
       <div
         ref={scrollRef}
         onScroll={handleScroll}
         className="pn-scroll"
-        style={{ flex: 1, overflow: 'auto', position: 'relative' }}
+        style={{
+          flex: 1,
+          minHeight: 0,
+          minWidth: 520,
+          overflowY: 'auto',
+          position: 'relative',
+          marginRight: drawerOpen ? DRAWER_WIDTH : 0,
+        }}
       >
-        <div
-          style={{
-            height: virtualizer.getTotalSize(),
-            width: '100%',
-            position: 'relative',
-          }}
-        >
-          {virtualizer.getVirtualItems().map((item) => {
-            const ev = filtered[item.index];
-            if (!ev) {
-              return null;
-            }
-            const eventId = `ev_${ev.tick}_${ev.seq}`;
-            return (
-              <div
-                key={eventId}
-                data-index={item.index}
-                style={{
-                  position: 'absolute',
-                  top: 0,
-                  left: 0,
-                  width: '100%',
-                  height: item.size,
-                  transform: `translateY(${item.start}px)`,
-                }}
-              >
-                <EventRow
-                  tick={ev.tick}
-                  actor={actorBadgeProps(ev.actor, world)}
-                  verb={VERB_MAP[ev.type] ?? <span className="pn-mono">{ev.type}</span>}
-                  target={deriveTarget(ev)}
-                  outcome={eventOutcome(ev)}
-                  eventId={eventId}
-                  interference={ev.intervention}
-                  selected={ev.actor != null && ev.actor === selectedAgent}
-                  {...(ev.actor
-                    ? {
-                        onSelect: () => setSelection({ view: 'inspector', agent: ev.actor }),
-                      }
-                    : {})}
-                />
-              </div>
-            );
-          })}
-        </div>
+        {filtered.length === 0 ? (
+          <div
+            style={{
+              padding: 'var(--panel-pad)',
+              fontSize: 'var(--size-data-m)',
+              color: 'var(--text-muted)',
+            }}
+          >
+            No event matches this filter in this run.
+          </div>
+        ) : (
+          <div style={{ height: virtualizer.getTotalSize(), width: '100%', position: 'relative' }}>
+            {virtualizer.getVirtualItems().map((item) => {
+              const ev = filtered[item.index];
+              if (!ev) {
+                return null;
+              }
+              const ref = eventRef(ev);
+              const detail = rowDetail(ev);
+              return (
+                <div
+                  key={ref}
+                  data-index={item.index}
+                  style={{
+                    position: 'absolute',
+                    top: 0,
+                    left: 0,
+                    width: '100%',
+                    height: item.size,
+                    transform: `translateY(${item.start}px)`,
+                  }}
+                >
+                  <EventRow
+                    tick={ev.tick}
+                    actor={actorBadgeProps(ev.actor, world)}
+                    verb={VERB_MAP[ev.type] ?? <span className="pn-mono">{ev.type}</span>}
+                    target={deriveTarget(ev, world)}
+                    outcome={eventOutcome(ev, branchEvents)}
+                    eventId={ref.slice('event:'.length)}
+                    {...(detail ? { detail } : {})}
+                    interference={ev.intervention}
+                    selected={logSelection === ref}
+                    onSelect={() => openEventInLog(ref)}
+                  />
+                </div>
+              );
+            })}
+          </div>
+        )}
       </div>
     </div>
   );

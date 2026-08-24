@@ -3,7 +3,7 @@ import type { OathState, SimEvent, WorldState } from '@theogony/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Projections } from '../src/data/projections';
 import { useStore } from '../src/data/store';
-import { RosterView } from '../src/views/roster';
+import { AgentTable } from '../src/views/agents/table';
 
 vi.mock('../src/data/projections', () => ({
   computeProjections: vi.fn(),
@@ -99,7 +99,7 @@ function makeEvent(overrides: Partial<SimEvent> & { tick: number; seq: number })
 }
 
 /** Sets up computeProjections to answer with `current` at TICK and `prev` at TICK-1, matching
- * roster.tsx's tick-over-tick delta computation. */
+ * the table's tick-over-tick delta computation. */
 function mockProjections(current: Projections, prev: Projections = current) {
   vi.mocked(computeProjections).mockImplementation((_s, _e, _b, t) =>
     t === TICK ? current : prev,
@@ -114,7 +114,7 @@ afterEach(() => {
 
 beforeEach(() => {
   useStore.setState({
-    // biome-ignore lint/suspicious/noExplicitAny: minimal Scenario stub for roster tests
+    // biome-ignore lint/suspicious/noExplicitAny: minimal Scenario stub for agent-table tests
     scenario: {} as any,
     branch: BRANCH,
     tick: TICK,
@@ -123,7 +123,7 @@ beforeEach(() => {
   });
 });
 
-describe('roster sort toggles', () => {
+describe('agent table sort toggles', () => {
   const world = makeWorld({
     zeus: agent({ id: 'zeus', name: 'Zeus', power: 5 }),
     hera: agent({ id: 'hera', name: 'Hera', power: 2 }),
@@ -159,27 +159,27 @@ describe('roster sort toggles', () => {
 
   it('defaults to power, descending', () => {
     mockProjections(projWithOaths);
-    render(<RosterView />);
+    render(<AgentTable />);
     expect(namesInOrder()).toEqual(['Poseidon', 'Zeus', 'Hera']);
   });
 
   it('sorts by worship, descending', () => {
     mockProjections(projWithOaths);
-    render(<RosterView />);
+    render(<AgentTable />);
     fireEvent.click(screen.getByRole('button', { name: 'worship' }));
     expect(namesInOrder()).toEqual(['Hera', 'Zeus', 'Poseidon']);
   });
 
   it('sorts by divergence, descending', () => {
     mockProjections(projWithOaths);
-    render(<RosterView />);
+    render(<AgentTable />);
     fireEvent.click(screen.getByRole('button', { name: 'divergence' }));
     expect(namesInOrder()).toEqual(['Hera', 'Zeus', 'Poseidon']);
   });
 
   it('sorts by oaths, descending', () => {
     mockProjections(projWithOaths);
-    render(<RosterView />);
+    render(<AgentTable />);
     fireEvent.click(screen.getByRole('button', { name: 'oaths' }));
     expect(namesInOrder()).toEqual(['Zeus', 'Poseidon', 'Hera']);
   });
@@ -194,7 +194,7 @@ describe('divergence pill', () => {
     mockProjections(
       makeProjections(world, { divergence: { perAgent: { zeus: 2, hera: 0 }, total: 2 } }),
     );
-    render(<RosterView />);
+    render(<AgentTable />);
     const zeusPill = screen.getByText('2');
     expect(zeusPill.style.background).toBe('var(--conflict-fill)');
     expect(zeusPill.style.color).toBe('var(--conflict-hi)');
@@ -213,7 +213,7 @@ describe('dead agents', () => {
       events: [makeEvent({ tick: 402, seq: 0, type: 'agent.died', actor: 'ares', target: 'ares' })],
     });
     mockProjections(makeProjections(world));
-    render(<RosterView />);
+    render(<AgentTable />);
     expect(screen.getByText('vacated t402')).toBeInTheDocument();
     expect(screen.getByText('1 live · 1 dead')).toBeInTheDocument();
   });
@@ -250,7 +250,7 @@ describe('death alert footer', () => {
         worship: { byRegion: { war: { ares: 0.9 }, olympus: { ares: 0.1 } }, total: {} },
       }),
     );
-    render(<RosterView />);
+    render(<AgentTable />);
     expect(
       screen.getByText(
         'Ares died at t402. war is unclaimed: Athena and Hades both moved toward the vacancy at t414.',
@@ -289,7 +289,7 @@ describe('death alert footer', () => {
     vi.mocked(computeProjections).mockImplementation((_s, _e, _b, t) =>
       t === deathTick ? atDeathTick : atSelectedTick,
     );
-    render(<RosterView />);
+    render(<AgentTable />);
     expect(
       screen.getByText(
         'Ares died at t402. war is unclaimed: Athena moved toward the vacancy at t414.',
@@ -305,14 +305,14 @@ describe('death alert footer', () => {
       events: [makeEvent({ tick: 402, seq: 0, type: 'agent.died', actor: 'ares', target: 'ares' })],
     });
     mockProjections(makeProjections(world));
-    render(<RosterView />);
+    render(<AgentTable />);
     expect(screen.getByText('Ares died at t402. war is unclaimed.')).toBeInTheDocument();
   });
 
   it('is hidden when there is no recent death', () => {
     const world = makeWorld({ zeus: agent({ id: 'zeus', name: 'Zeus' }) });
     mockProjections(makeProjections(world));
-    render(<RosterView />);
+    render(<AgentTable />);
     expect(screen.queryByText(/is unclaimed/)).not.toBeInTheDocument();
   });
 
@@ -327,17 +327,21 @@ describe('death alert footer', () => {
       ],
     });
     mockProjections(makeProjections(world));
-    render(<RosterView />);
+    render(<AgentTable />);
     expect(screen.queryByText(/is unclaimed/)).not.toBeInTheDocument();
   });
 });
 
 describe('row selection', () => {
-  it('selects the agent and routes to inspector on click', () => {
+  it('drills into the agent detail level on click', () => {
     const world = makeWorld({ zeus: agent({ id: 'zeus', name: 'Zeus' }) });
     mockProjections(makeProjections(world));
-    render(<RosterView />);
+    render(<AgentTable />);
     fireEvent.click(screen.getByText('Zeus'));
-    expect(useStore.getState().selection).toMatchObject({ view: 'inspector', agent: 'zeus' });
+    expect(useStore.getState().selection).toMatchObject({
+      view: 'agents',
+      level: 'detail',
+      agent: 'zeus',
+    });
   });
 });

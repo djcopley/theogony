@@ -2,6 +2,7 @@ import type { SimEvent } from '@theogony/core';
 import { useEffect, useState } from 'react';
 import { api } from '../data/api';
 import type { NarrationRow } from '../data/api';
+import { refForEventId } from '../data/records';
 import { useStore } from '../data/store';
 import { HOUSEKEEPING_TYPES, summarizeEvent } from './verbs';
 
@@ -27,6 +28,7 @@ export function MythView() {
   const events = useStore((s) => s.events);
   const scrubTo = useStore((s) => s.scrubTo);
   const setSelection = useStore((s) => s.setSelection);
+  const openEventInLog = useStore((s) => s.openEventInLog);
 
   const [rows, setRows] = useState<NarrationRow[]>([]);
   const [rawShown, setRawShown] = useState(false);
@@ -152,12 +154,33 @@ export function MythView() {
                   >
                     t{row.tick}
                   </button>
-                  <span
-                    className="pn-mono"
-                    style={{ fontSize: 'var(--size-data-s)', color: 'var(--text-myth-muted)' }}
-                  >
-                    {row.eventSeqs.map((seq) => `ev_${row.tick}_${seq}`).join(' ')}
-                  </span>
+                  {/* Each id is the link out of the prose and into the record it narrates — the
+                      myth feed is the one surface that reads standalone, so its citations have to
+                      be openable. */}
+                  {row.eventSeqs.map((seq) => {
+                    const id = `ev_${row.tick}_${seq}`;
+                    return (
+                      <button
+                        key={id}
+                        type="button"
+                        onClick={() => openEventInLog(refForEventId(id))}
+                        title={`Open ${id}`}
+                        className="pn-mono"
+                        style={{
+                          padding: 0,
+                          background: 'transparent',
+                          border: 0,
+                          borderBottom:
+                            'var(--line-1) solid color-mix(in oklab, var(--text-myth-muted) 45%, transparent)',
+                          color: 'var(--text-myth-muted)',
+                          fontSize: 'var(--size-data-s)',
+                          cursor: 'pointer',
+                        }}
+                      >
+                        {id}
+                      </button>
+                    );
+                  })}
                 </div>
                 {rawShown && (
                   <div

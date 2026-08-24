@@ -52,7 +52,7 @@ function setup(events: SimEvent[] = []) {
     liveTick: 418,
     events,
     prefs: { theme: 'dark', density: 'compact', motion: 'motion' },
-    selection: { view: 'myth', agent: null, place: null, tab: null },
+    selection: { view: 'myth', agent: null, place: null, tab: null, level: 'list' },
   });
 }
 
@@ -81,7 +81,8 @@ describe('myth feed', () => {
     expect(body).toHaveClass('t-myth');
 
     expect(screen.getByText('t418')).toBeInTheDocument();
-    expect(screen.getByText('ev_418_0 ev_418_1')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'ev_418_0' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'ev_418_1' })).toBeInTheDocument();
   });
 
   it('clicking the tick link scrubs to that tick and routes to the map view', async () => {

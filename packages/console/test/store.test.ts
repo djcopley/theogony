@@ -233,3 +233,78 @@ describe('setBranchEvents', () => {
     expect(state.events.filter((e) => e.branchId === BRANCH)).toHaveLength(1);
   });
 });
+
+/* Navigation contract for the combined agents view and the record drawer. These are the actions
+   App's esc handler and every event link in the console go through, so their exact effect on
+   `selection.level` and the `detail` stack is the thing worth pinning. */
+describe('agents navigation', () => {
+  it('drills into an agent at a tab and closes the drawer it was opened from', () => {
+    useStore.setState({ detail: ['event:ev_1_0'] });
+    useStore.getState().openAgent('zeus', 'reasoning');
+    const state = useStore.getState();
+    expect(state.selection).toMatchObject({
+      view: 'agents',
+      level: 'detail',
+      agent: 'zeus',
+      tab: 'reasoning',
+    });
+    expect(state.detail).toEqual([]);
+  });
+
+  it('keeps the current tab when none is named', () => {
+    useStore.getState().setSelection({ tab: 'trust' });
+    useStore.getState().openAgent('hera');
+    expect(useStore.getState().selection.tab).toBe('trust');
+  });
+
+  it('returns to the table without losing which agent was open', () => {
+    useStore.getState().openAgent('zeus');
+    useStore.getState().backToAgentList();
+    const state = useStore.getState();
+    expect(state.selection.level).toBe('list');
+    expect(state.selection.agent).toBe('zeus');
+  });
+});
+
+describe('record stack', () => {
+  it('pushes, pops and closes', () => {
+    useStore.getState().openRecord('event:ev_1_0');
+    useStore.getState().openRecord('oath:oath_1');
+    expect(useStore.getState().detail).toEqual(['event:ev_1_0', 'oath:oath_1']);
+
+    useStore.getState().popRecord();
+    expect(useStore.getState().detail).toEqual(['event:ev_1_0']);
+
+    useStore.getState().closeRecords();
+    expect(useStore.getState().detail).toEqual([]);
+  });
+
+  it('opening an event lands in the log, at that row, with the filter cleared', () => {
+    useStore.getState().setLogFilter('interference');
+    useStore.getState().setSelection({ view: 'myth' });
+    useStore.getState().openEventInLog('event:ev_418_3');
+    const state = useStore.getState();
+    expect(state.selection.view).toBe('log');
+    expect(state.logSelection).toBe('event:ev_418_3');
+    expect(state.logFilter).toBe('all');
+    expect(state.detail).toEqual(['event:ev_418_3']);
+  });
+
+  it('closing clears the log selection too, so no row is left highlighted', () => {
+    useStore.getState().openEventInLog('event:ev_418_3');
+    useStore.getState().closeRecords();
+    expect(useStore.getState().logSelection).toBeNull();
+  });
+
+  it('reset returns the stack, filter and sort to their defaults', () => {
+    useStore.getState().openEventInLog('event:ev_418_3');
+    useStore.getState().setAgentSort('divergence');
+    useStore.getState().reset();
+    const state = useStore.getState();
+    expect(state.detail).toEqual([]);
+    expect(state.logSelection).toBeNull();
+    expect(state.logFilter).toBe('all');
+    expect(state.agentSort).toBe('power');
+    expect(state.selection.level).toBe('list');
+  });
+});

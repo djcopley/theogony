@@ -1,10 +1,13 @@
 import type { SimEvent } from '@theogony/core';
+import { eventRef } from '../../data/records';
+import { useStore } from '../../data/store';
 
 /* Right rail (320px) of the levers view, design-notes §2.6: `divine interference` header, its
    verbatim body copy, then a log of committed interventions — amber-bordered cards, mono
    tick+id, label — newest first. Reads straight off the event stream (`ev.intervention`),
-   never off local per-lever state, so a commit from ANY lever (including the inspector rail's
-   whisper/possess) shows up here the moment its event arrives over the WS. */
+   never off local per-lever state, so a commit from ANY lever (including the agent detail rail's
+   whisper/possess) shows up here the moment its event arrives over the WS. Each card opens its
+   event in the log — an intervention is an event like any other, and reads in the same place. */
 
 const BODY_COPY =
   'Every lever you commit is written to the event stream as interference, not as an agent action. This is the list of things in the run that were yours.';
@@ -39,6 +42,7 @@ function cardLabel(ev: SimEvent): string {
 
 export function InterferenceLog({ events }: { events: SimEvent[] }) {
   const log = interferenceEvents(events);
+  const openEventInLog = useStore((s) => s.openEventInLog);
   return (
     <div
       className="pn-scroll"
@@ -73,8 +77,11 @@ export function InterferenceLog({ events }: { events: SimEvent[] }) {
         }}
       >
         {log.map((ev) => (
-          <div
+          <button
             key={`ev_${ev.tick}_${ev.seq}`}
+            type="button"
+            onClick={() => openEventInLog(eventRef(ev))}
+            title={`Open ev_${ev.tick}_${ev.seq} in the event log`}
             style={{
               border: 'var(--line-1) solid var(--pending-line)',
               background: 'var(--pending-fill)',
@@ -82,7 +89,10 @@ export function InterferenceLog({ events }: { events: SimEvent[] }) {
               padding: 'var(--s-3)',
               display: 'flex',
               flexDirection: 'column',
+              alignItems: 'flex-start',
               gap: 2,
+              textAlign: 'left',
+              cursor: 'pointer',
             }}
           >
             <span
@@ -94,7 +104,7 @@ export function InterferenceLog({ events }: { events: SimEvent[] }) {
             <span style={{ fontSize: 'var(--size-data-m)', color: 'var(--text-primary)' }}>
               {cardLabel(ev)}
             </span>
-          </div>
+          </button>
         ))}
       </div>
     </div>

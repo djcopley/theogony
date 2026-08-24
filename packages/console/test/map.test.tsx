@@ -621,7 +621,9 @@ describe('MapView: side panel world <-> place mode', () => {
     vi.mocked(computeProjections).mockImplementation(() =>
       makeProjections(makeWorld({ zeus: agent({ location: 'olympus' }) })),
     );
-    useStore.setState({ selection: { view: 'map', agent: null, place: 'olympus', tab: null } });
+    useStore.setState({
+      selection: { view: 'map', agent: null, place: 'olympus', tab: null, level: 'list' },
+    });
     render(<MapView />);
     expect(screen.getByTestId('side-panel')).toHaveTextContent('olympus');
 
@@ -630,6 +632,30 @@ describe('MapView: side panel world <-> place mode', () => {
   });
 });
 
+describe('MapView: an intent row is an event link', () => {
+  it('opens the declared intent in the log, at that row, with its record open', () => {
+    vi.mocked(computeProjections).mockImplementation(() =>
+      makeProjections(makeWorld({ zeus: agent({ location: 'olympus' }) })),
+    );
+    useStore.setState({
+      events: [
+        makeEvent({
+          tick: TICK,
+          seq: 3,
+          type: 'action.declared',
+          actor: 'zeus',
+          payload: { tool: 'speak', args: {}, priority: 0 },
+        }),
+      ],
+    });
+    render(<MapView />);
+    fireEvent.click(screen.getByTitle(`Open ev_${TICK}_3 in the event log`));
+    const state = useStore.getState();
+    expect(state.selection.view).toBe('log');
+    expect(state.logSelection).toBe(`event:ev_${TICK}_3`);
+    expect(state.detail).toEqual([`event:ev_${TICK}_3`]);
+  });
+});
 describe('MapView: legend mortal-density swatch is a plain dot, not a glyph', () => {
   it('renders a colored dot span for the mortal-density legend row', () => {
     vi.mocked(computeProjections).mockImplementation(() =>

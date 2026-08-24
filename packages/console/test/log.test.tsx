@@ -124,7 +124,6 @@ describe('outcome mapping', () => {
   it.each(cases)('maps %o to outcome chip %s', (overrides, label) => {
     useStore.setState({ events: [makeEvent({ tick: 1, seq: 0, ...overrides })] });
     render(<LogView />);
-    // `label` may also match the outcome <select>'s <option> text — the chip is the <span>.
     const chip = screen.getAllByText(label).find((el) => el.tagName === 'SPAN');
     expect(chip).toBeInTheDocument();
   });
@@ -191,7 +190,7 @@ describe('interference treatment', () => {
     });
     render(<LogView />);
     expect(screen.getByText('ev_1_0')).toBeInTheDocument();
-    fireEvent.click(screen.getByLabelText('interference only'));
+    fireEvent.click(screen.getByRole('button', { name: 'interference' }));
     expect(screen.queryByText('ev_1_0')).not.toBeInTheDocument();
     expect(screen.getByText('ev_1_1')).toBeInTheDocument();
   });
@@ -208,7 +207,7 @@ describe('housekeeping filter', () => {
     render(<LogView />);
     expect(screen.queryByText('ev_1_0')).not.toBeInTheDocument();
     expect(screen.getByText('ev_1_1')).toBeInTheDocument();
-    fireEvent.click(screen.getByLabelText('housekeeping'));
+    fireEvent.click(screen.getByRole('button', { name: 'housekeeping' }));
     expect(screen.getByText('ev_1_0')).toBeInTheDocument();
   });
 
@@ -229,20 +228,66 @@ describe('housekeeping filter', () => {
   });
 });
 
-describe('agent filter', () => {
-  it('shows only events from selected agent chips', () => {
+describe('show filters', () => {
+  it('narrows to failed, oaths and messages, and counts what it kept', () => {
     useStore.setState({
       events: [
         makeEvent({ tick: 1, seq: 0, type: 'agent.moved', actor: 'zeus', payload: { to: 'war' } }),
-        makeEvent({ tick: 1, seq: 1, type: 'agent.moved', actor: 'hera', payload: { to: 'war' } }),
+        makeEvent({
+          tick: 1,
+          seq: 1,
+          type: 'action.resolved',
+          actor: 'zeus',
+          payload: { tool: 't', declaredSeq: 9, outcome: 'failed' },
+        }),
+        makeEvent({ tick: 1, seq: 2, type: 'oath.sworn', actor: 'zeus', target: 'oath_1' }),
+        makeEvent({
+          tick: 1,
+          seq: 3,
+          type: 'message.sent',
+          actor: 'hera',
+          payload: { to: 'zeus', from: 'hera', body: 'hi', provenance: 'genuine' },
+        }),
       ],
     });
     render(<LogView />);
-    expect(screen.getByText('ev_1_0')).toBeInTheDocument();
+    expect(screen.getByText('4 of 4 events')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'failed' }));
     expect(screen.getByText('ev_1_1')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Zeus' }));
-    expect(screen.getByText('ev_1_0')).toBeInTheDocument();
+    expect(screen.queryByText('ev_1_0')).not.toBeInTheDocument();
+    expect(screen.getByText('1 of 4 events')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'oaths' }));
+    expect(screen.getByText('ev_1_2')).toBeInTheDocument();
     expect(screen.queryByText('ev_1_1')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'messages' }));
+    expect(screen.getByText('ev_1_3')).toBeInTheDocument();
+    expect(screen.queryByText('ev_1_2')).not.toBeInTheDocument();
+  });
+
+  it('says so when a filter matches nothing', () => {
+    useStore.setState({
+      events: [
+        makeEvent({ tick: 1, seq: 0, type: 'agent.moved', actor: 'zeus', payload: { to: 'war' } }),
+      ],
+    });
+    render(<LogView />);
+    fireEvent.click(screen.getByRole('button', { name: 'interference' }));
+    expect(screen.getByText('No event matches this filter in this run.')).toBeInTheDocument();
+  });
+
+  it('selects the clicked row and opens its record', () => {
+    useStore.setState({
+      events: [
+        makeEvent({ tick: 1, seq: 0, type: 'agent.moved', actor: 'zeus', payload: { to: 'war' } }),
+      ],
+    });
+    render(<LogView />);
+    fireEvent.click(screen.getByText('ev_1_0'));
+    expect(useStore.getState().logSelection).toBe('event:ev_1_0');
+    expect(useStore.getState().detail).toEqual(['event:ev_1_0']);
   });
 });
 

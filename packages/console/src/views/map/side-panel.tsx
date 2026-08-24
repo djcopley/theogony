@@ -9,7 +9,8 @@ import { locationGlyph } from './location-glyph';
 /* Right panel, per design-notes §2.1: world mode (no place selected) vs place mode. Both modes
    share the "declared this tick" intent-row shape: mono t{tick} + inline actor badge +
    OutcomeChip + bold verb -> target. Interference intents get the same amber "operator" tag the
-   log view (Task 16) uses. */
+   log view (Task 16) uses. An intent row IS an event row: clicking one opens that event in the
+   log, which is the console's one canonical home for an event (`store.openEventInLog`). */
 
 function outcomeChipFor(outcome: Intent['outcome']): Outcome {
   return outcome === 'ok' ? 'upheld' : outcome === 'failed' ? 'conflict' : 'pending';
@@ -42,19 +43,30 @@ function IntentRow({
   intent,
   world,
   showDetail,
+  onSelect,
 }: {
   intent: Intent;
   world: WorldState;
   showDetail: boolean;
+  onSelect: (eventId: string) => void;
 }) {
   return (
-    <div
+    <button
+      type="button"
+      onClick={() => onSelect(intent.id)}
+      title={`Open ${intent.id} in the event log`}
       style={{
         display: 'flex',
         flexDirection: 'column',
+        alignItems: 'stretch',
         gap: 2,
+        width: '100%',
         padding: 'var(--s-2) 0',
+        background: 'transparent',
+        border: 0,
         borderBottom: 'var(--line-1) solid var(--border-hair)',
+        textAlign: 'left',
+        cursor: 'pointer',
       }}
     >
       <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--gap-inline)' }}>
@@ -95,7 +107,7 @@ function IntentRow({
           {intent.id} · {JSON.stringify(intent.args)}
         </span>
       )}
-    </div>
+    </button>
   );
 }
 
@@ -109,6 +121,8 @@ export interface SidePanelProps {
   selectedPlace: string | null;
   tick: number;
   onSelectAgent: (agentId: AgentId) => void;
+  /** Opens one declared intent's event in the log, by `ev_{tick}_{seq}` id. */
+  onSelectIntent: (eventId: string) => void;
 }
 
 export function SidePanel({
@@ -120,6 +134,7 @@ export function SidePanel({
   intents,
   selectedPlace,
   onSelectAgent,
+  onSelectIntent,
 }: SidePanelProps) {
   const place = selectedPlace ? scenario.locations[selectedPlace] : null;
 
@@ -172,6 +187,7 @@ export function SidePanel({
             prevWorship={prevWorship}
             intents={intents.filter((i) => i.fromLoc === selectedPlace)}
             onSelectAgent={onSelectAgent}
+            onSelectIntent={onSelectIntent}
           />
         ) : (
           <WorldBody
@@ -181,6 +197,7 @@ export function SidePanel({
             worship={worship}
             prevWorship={prevWorship}
             intents={intents}
+            onSelectIntent={onSelectIntent}
           />
         )}
       </div>
@@ -230,6 +247,7 @@ function WorldBody({
   worship,
   prevWorship,
   intents,
+  onSelectIntent,
 }: {
   scenario: Scenario;
   world: WorldState;
@@ -237,6 +255,7 @@ function WorldBody({
   worship: WorshipProjection;
   prevWorship: WorshipProjection;
   intents: Intent[];
+  onSelectIntent: (eventId: string) => void;
 }) {
   const locationIds = Object.keys(scenario.locations).sort();
   const population = locationIds.reduce(
@@ -333,7 +352,15 @@ function WorldBody({
           {intents.length === 0 ? (
             <span style={{ color: 'var(--text-muted)' }}>—</span>
           ) : (
-            intents.map((i) => <IntentRow key={i.id} intent={i} world={world} showDetail={false} />)
+            intents.map((i) => (
+              <IntentRow
+                key={i.id}
+                intent={i}
+                world={world}
+                showDetail={false}
+                onSelect={onSelectIntent}
+              />
+            ))
           )}
         </div>
       </div>
@@ -349,6 +376,7 @@ function PlaceBody({
   prevWorship,
   intents,
   onSelectAgent,
+  onSelectIntent,
 }: {
   locationId: string;
   world: WorldState;
@@ -357,6 +385,7 @@ function PlaceBody({
   prevWorship: WorshipProjection;
   intents: Intent[];
   onSelectAgent: (agentId: AgentId) => void;
+  onSelectIntent: (eventId: string) => void;
 }) {
   const state = world.locations[locationId];
   const prevState = prevWorld.locations[locationId];
@@ -414,7 +443,9 @@ function PlaceBody({
           {intents.length === 0 ? (
             <span style={{ color: 'var(--text-muted)' }}>—</span>
           ) : (
-            intents.map((i) => <IntentRow key={i.id} intent={i} world={world} showDetail />)
+            intents.map((i) => (
+              <IntentRow key={i.id} intent={i} world={world} showDetail onSelect={onSelectIntent} />
+            ))
           )}
         </div>
       </div>

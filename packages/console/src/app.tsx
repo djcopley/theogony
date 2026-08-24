@@ -8,6 +8,7 @@ import { adoptRun } from './data/boot';
 import type { RunSocket } from './data/socket';
 import { connectRunSocket } from './data/socket';
 import { useStore } from './data/store';
+import { RecordDrawer } from './views/detail/drawer';
 import { EmptyView } from './views/empty';
 import { ViewSwitch } from './views/index';
 
@@ -24,6 +25,29 @@ export function App() {
   const applyStatus = useStore((s) => s.applyStatus);
 
   const socketRef = useRef<RunSocket | null>(null);
+
+  // Esc unwinds one layer of depth at a time: the record drawer's stack first, then the agents
+  // view's detail level. Bound once at the window so it works from any surface, and read through
+  // `getState` so the handler never needs re-binding on a selection change.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') {
+        return;
+      }
+      const state = useStore.getState();
+      if (state.detail.length > 0) {
+        state.popRecord();
+        return;
+      }
+      if (state.selection.view === 'agents' && state.selection.level === 'detail') {
+        state.backToAgentList();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+    };
+  }, []);
 
   // Boot: adopt the latest existing run, if any.
   useEffect(() => {
@@ -90,6 +114,8 @@ export function App() {
       <div style={{ gridRow: 4 }}>
         <Timeline />
       </div>
+
+      <RecordDrawer />
     </div>
   );
 }

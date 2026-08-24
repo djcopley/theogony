@@ -2,9 +2,10 @@ import { useStore } from '../data/store';
 import type { Prefs, ViewKey } from '../data/store';
 import { Glyph } from '../ds';
 
-/* 72px icon rail, per design-notes §2 RAIL table, with `log` inserted after `roster` (Task 16
-   ruling — unclaimed `amphora` glyph, reads as "record/archive"). Below the list: density /
-   motion / theme toggle buttons. */
+/* 72px icon rail, per design-notes §2 RAIL table. The log sits second — it is the run's spine and
+   the surface every event link lands on — and `agents` is one entry covering both the table and
+   one agent's detail (they are two levels of one view, not two destinations). Below the list:
+   density / motion / theme toggle buttons. */
 
 interface RailEntry {
   key: ViewKey;
@@ -20,9 +21,18 @@ const RAIL: RailEntry[] = [
     glyph: 'island',
     title: 'World map — where things are and what is being attempted',
   },
-  { key: 'roster', label: 'ROSTER', glyph: 'scales', title: 'All live agents' },
-  { key: 'log', label: 'LOG', glyph: 'amphora', title: 'Chronological event log' },
-  { key: 'inspector', label: 'AGENT', glyph: 'magnifying-glass', title: 'Agent inspector' },
+  {
+    key: 'log',
+    label: 'LOG',
+    glyph: 'column-vase',
+    title: 'Event log — every declaration, resolution and intervention in order',
+  },
+  {
+    key: 'agents',
+    label: 'AGENTS',
+    glyph: 'scales',
+    title: 'Agent table — drill into any agent from here',
+  },
   { key: 'graph', label: 'TRUST', glyph: 'chained-heart', title: 'Relationship graph' },
   { key: 'myth', label: 'MYTH', glyph: 'scroll-unfurled', title: 'Myth feed' },
   { key: 'levers', label: 'LEVERS', glyph: 'third-eye', title: 'Intervention panel' },
@@ -45,6 +55,7 @@ function toggleButtonStyle() {
 export function Rail() {
   const selection = useStore((s) => s.selection);
   const setSelection = useStore((s) => s.setSelection);
+  const closeRecords = useStore((s) => s.closeRecords);
   const prefs = useStore((s) => s.prefs);
   const setPrefs = useStore((s) => s.setPrefs);
 
@@ -75,7 +86,14 @@ export function Rail() {
               key={entry.key}
               type="button"
               title={entry.title}
-              onClick={() => setSelection({ view: entry.key })}
+              onClick={() => {
+                setSelection({ view: entry.key });
+                /* The record drawer belongs to the surface it was opened from — except the log,
+                   which is where records live: switching there keeps the open record. */
+                if (entry.key !== 'log') {
+                  closeRecords();
+                }
+              }}
               style={{
                 display: 'flex',
                 flexDirection: 'column',

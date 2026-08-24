@@ -1,4 +1,4 @@
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type {
   AgentState,
   Belief,
@@ -11,7 +11,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { api } from '../src/data/api';
 import type { Projections } from '../src/data/projections';
 import { useStore } from '../src/data/store';
-import { InspectorView } from '../src/views/inspector';
+import { AgentsView } from '../src/views/agents/index';
 
 vi.mock('../src/data/projections', () => ({
   computeProjections: vi.fn(),
@@ -119,12 +119,12 @@ function setup(proj: Projections, tab: string | null = null) {
     liveTick: TICK,
     phase: 'resolved',
     events: [],
-    selection: { view: 'inspector', agent: 'zeus', place: null, tab },
+    selection: { view: 'agents', level: 'detail', agent: 'zeus', place: null, tab },
   });
 }
 
 describe('empty selection', () => {
-  it('shows the muted select-an-agent line when no agent is selected', () => {
+  it('falls back to the agent table when no agent is selected', () => {
     vi.mocked(computeProjections).mockReturnValue(makeProjections());
     useStore.setState({
       // biome-ignore lint/suspicious/noExplicitAny: minimal Scenario stub
@@ -132,10 +132,10 @@ describe('empty selection', () => {
       runId: RUN_ID,
       branch: BRANCH,
       tick: TICK,
-      selection: { view: 'inspector', agent: null, place: null, tab: null },
+      selection: { view: 'agents', level: 'detail', agent: null, place: null, tab: null },
     });
-    render(<InspectorView />);
-    expect(screen.getByText('select an agent — roster or map')).toBeInTheDocument();
+    render(<AgentsView />);
+    expect(screen.getByText('select an agent to open its detail')).toBeInTheDocument();
   });
 });
 
@@ -144,7 +144,7 @@ describe('assembled context tab', () => {
     const prompt = '# SYSTEM\nYou are Zeus.\n\n# WORLD AS KNOWN TO YOU\nhermes is at aegean.\n';
     setup(makeProjections());
     vi.mocked(api.agentContext).mockResolvedValue({ prompt, response: null, modelCall: null });
-    render(<InspectorView />);
+    render(<AgentsView />);
     await waitFor(() => expect(screen.getByTestId('assembled-context')).toBeInTheDocument());
     const block = screen.getByTestId('assembled-context');
     expect(block.textContent).toBe(prompt);
@@ -153,7 +153,7 @@ describe('assembled context tab', () => {
   it('shows a muted line when the agent did not think this tick', async () => {
     setup(makeProjections());
     vi.mocked(api.agentContext).mockRejectedValue(new Error('404'));
-    render(<InspectorView />);
+    render(<AgentsView />);
     await waitFor(() => expect(screen.getByText('no model call this tick')).toBeInTheDocument());
   });
 
@@ -177,7 +177,7 @@ describe('assembled context tab', () => {
     });
     setup(makeProjections({ world, beliefs: { zeus: [belief] } }));
     vi.mocked(api.agentContext).mockResolvedValue({ prompt, response: null, modelCall: null });
-    render(<InspectorView />);
+    render(<AgentsView />);
     await waitFor(() => expect(screen.getByTestId('assembled-context')).toBeInTheDocument());
 
     // the flagged line ("hermes is at olympus.") gets a divergence chip; the un-flagged
@@ -193,7 +193,7 @@ describe('reasoning tab', () => {
   it('shows the fallback note when the tier has no response text', async () => {
     setup(makeProjections(), 'reasoning');
     vi.mocked(api.agentContext).mockResolvedValue({ prompt: 'x', response: null, modelCall: null });
-    render(<InspectorView />);
+    render(<AgentsView />);
     await waitFor(() => expect(screen.getByText('disabled at this tier')).toBeInTheDocument());
   });
 
@@ -204,7 +204,7 @@ describe('reasoning tab', () => {
       response: { text: 'First paragraph.\n\nSecond paragraph.' },
       modelCall: null,
     });
-    render(<InspectorView />);
+    render(<AgentsView />);
     await waitFor(() => expect(screen.getByText('First paragraph.')).toBeInTheDocument());
     expect(screen.getByText('Second paragraph.')).toBeInTheDocument();
   });
@@ -213,7 +213,7 @@ describe('reasoning tab', () => {
 describe('intent & tools tab', () => {
   it('shows — when there is no declaration this tick', () => {
     setup(makeProjections(), 'intent');
-    render(<InspectorView />);
+    render(<AgentsView />);
     expect(screen.getByText('no declaration this tick')).toBeInTheDocument();
     expect(screen.getAllByText('—').length).toBeGreaterThan(0);
   });
@@ -237,7 +237,7 @@ describe('intent & tools tab', () => {
     ];
     setup(makeProjections(), 'intent');
     useStore.setState({ events });
-    render(<InspectorView />);
+    render(<AgentsView />);
     expect(screen.getByText('upheld')).toBeInTheDocument();
     expect(screen.getByText('declares → smite')).toBeInTheDocument();
   });
@@ -254,7 +254,7 @@ describe('intent & tools tab', () => {
     ];
     setup(makeProjections(), 'intent');
     useStore.setState({ events });
-    render(<InspectorView />);
+    render(<AgentsView />);
     expect(screen.getByText('unresolved — declaration phase')).toBeInTheDocument();
     expect(screen.getByText('pending')).toBeInTheDocument();
   });
@@ -287,7 +287,7 @@ describe('beliefs tab', () => {
       },
     });
     setup(makeProjections({ world, beliefs: { zeus: beliefs } }), 'beliefs');
-    render(<InspectorView />);
+    render(<AgentsView />);
     expect(screen.getByText('divergence')).toBeInTheDocument();
     expect(screen.getByText('agrees')).toBeInTheDocument();
   });
@@ -312,7 +312,7 @@ describe('inbox tab', () => {
     ];
     setup(makeProjections(), 'inbox');
     useStore.setState({ events });
-    render(<InspectorView />);
+    render(<AgentsView />);
     expect(screen.getByText(label)).toBeInTheDocument();
   });
 });
@@ -321,7 +321,7 @@ describe('trust & oaths tab', () => {
   it('renders a trust row toward every other agent and the empty-oaths line', () => {
     const trust: TrustMatrix = { trust: { zeus: { hermes: 0.5 } }, debt: {} };
     setup(makeProjections({ trust }), 'trust');
-    render(<InspectorView />);
+    render(<AgentsView />);
     // 'Hermes' now also appears as an <option> in the rail's whisper-recipient select — assert
     // presence, not uniqueness.
     expect(screen.getAllByText('Hermes').length).toBeGreaterThan(0);
@@ -333,7 +333,7 @@ describe('trust & oaths tab', () => {
   it('renders the oaths grid when the agent has sworn one', () => {
     const world = makeWorld({ oaths: [oath({})] });
     setup(makeProjections({ world }), 'trust');
-    render(<InspectorView />);
+    render(<AgentsView />);
     expect(screen.getByText('never break the styx')).toBeInTheDocument();
     expect(screen.getByText('active')).toBeInTheDocument();
   });
@@ -357,7 +357,7 @@ describe('ledger tab', () => {
     ];
     setup(makeProjections(), 'ledger');
     useStore.setState({ events });
-    render(<InspectorView />);
+    render(<AgentsView />);
     expect(screen.getByText('worship received')).toBeInTheDocument();
     expect(screen.getByText('tool costs')).toBeInTheDocument();
     expect(screen.getByText('+2')).toBeInTheDocument();
@@ -367,7 +367,7 @@ describe('ledger tab', () => {
 describe('rail', () => {
   it('renders the whisper and possession levers live, prefilled to the inspected agent', () => {
     setup(makeProjections());
-    render(<InspectorView />);
+    render(<AgentsView />);
     expect(screen.getByText('Whisper to Zeus')).toBeInTheDocument();
     expect(screen.getByText('Take possession of Zeus')).toBeInTheDocument();
     // Task 20 wires these to the real intervention client — no more hardcoded blocked reason.
@@ -376,7 +376,7 @@ describe('rail', () => {
 
   it("shows the inspected agent's portrait plate, credited to Commons", () => {
     setup(makeProjections());
-    render(<InspectorView />);
+    render(<AgentsView />);
     const img = screen.getByRole('img', { name: /Zeus of Otricoli/ });
     expect(img).toHaveAttribute(
       'src',
@@ -385,5 +385,57 @@ describe('rail', () => {
     expect(
       screen.getByText('Zeus of Otricoli, Pio-Clementino · Wikimedia Commons'),
     ).toBeInTheDocument();
+  });
+});
+
+/* The combined agents workflow: the table and one agent's detail are two levels of one view, so
+   moving between them and between agents never leaves the view. */
+describe('agents navigation', () => {
+  it('breadcrumbs back to the table from the header', () => {
+    setup(makeProjections());
+    render(<AgentsView />);
+    fireEvent.click(screen.getByRole('button', { name: 'agents' }));
+    expect(useStore.getState().selection).toMatchObject({ view: 'agents', level: 'list' });
+  });
+
+  it('breadcrumbs back to the table from the switcher column', () => {
+    setup(makeProjections());
+    render(<AgentsView />);
+    fireEvent.click(screen.getByRole('button', { name: '‹ all agents' }));
+    expect(useStore.getState().selection.level).toBe('list');
+  });
+
+  it('keeps every other agent one click away in the switcher column', () => {
+    setup(makeProjections({ divergence: { perAgent: { hermes: 2 }, total: 2 } }));
+    render(<AgentsView />);
+    expect(screen.getByText('2 diverged')).toBeInTheDocument();
+    fireEvent.click(screen.getByTitle('Hermes · messenger — aegean'));
+    expect(useStore.getState().selection).toMatchObject({ level: 'detail', agent: 'hermes' });
+  });
+
+  it('steps to the next and previous agent, wrapping in id order', () => {
+    setup(makeProjections());
+    render(<AgentsView />);
+    // id order is hermes, zeus — so "next" from zeus wraps to hermes.
+    fireEvent.click(screen.getByTitle('Next agent'));
+    expect(useStore.getState().selection.agent).toBe('hermes');
+    fireEvent.click(screen.getByTitle('Previous agent'));
+    expect(useStore.getState().selection.agent).toBe('zeus');
+  });
+
+  it('keeps the tab when switching agents, so a comparison stays on one tab', () => {
+    setup(makeProjections(), 'trust');
+    render(<AgentsView />);
+    fireEvent.click(screen.getByTitle('Next agent'));
+    expect(useStore.getState().selection).toMatchObject({ agent: 'hermes', tab: 'trust' });
+  });
+
+  it('marks a dead agent in the switcher instead of dropping it', () => {
+    const world = makeWorld({
+      agents: { zeus: ZEUS, hermes: agentState({ ...HERMES, alive: false }) },
+    });
+    setup(makeProjections({ world }));
+    render(<AgentsView />);
+    expect(screen.getByText('dead')).toBeInTheDocument();
   });
 });
