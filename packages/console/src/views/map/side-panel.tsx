@@ -1,7 +1,7 @@
 import type { AgentId, Scenario, WorldState } from '@theogony/core';
 import type { WorshipProjection } from '@theogony/core';
 import type { AgentBadgeProps, Faction, Outcome } from '../../ds';
-import { AgentBadge, DEITY_GLYPHS, Glyph, OutcomeChip, StatDelta } from '../../ds';
+import { AgentBadge, DEITY_GLYPHS, Glyph, OutcomeChip, StatDelta, powerLevel } from '../../ds';
 import { locationFaction, topWorshipGod } from './derive';
 import type { Intent } from './intent-arrows';
 import { locationGlyph } from './location-glyph';
@@ -395,7 +395,7 @@ function PlaceBody({
                   key={aid}
                   name={agent?.name ?? aid}
                   faction={(agent?.faction ?? 'none') as Faction}
-                  power={agent?.power ?? 0}
+                  power={powerLevel(agent?.power ?? 0)}
                   size="row"
                   showDomain
                   {...(agent?.domain ? { domain: agent.domain } : {})}

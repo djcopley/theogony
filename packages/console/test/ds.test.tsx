@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -11,8 +13,14 @@ import {
   OutcomeChip,
   StatDelta,
   TrustEdge,
+  powerLevel,
   thickness,
 } from '../src/ds';
+
+// jsdom's `environment` swaps out the global `URL`, so `new URL('../..', import.meta.url)` (the
+// pattern the engine/server tests use in a real `node` environment) throws here — resolve from
+// the repo root (vitest's cwd) instead.
+const OLYMPUS_PATH = join(process.cwd(), 'scenarios', 'olympus.json');
 
 afterEach(() => {
   cleanup();
@@ -259,5 +267,34 @@ describe('InterventionControl', () => {
     expect(
       screen.getByText('Replay is read-only while the simulation is running.'),
     ).toBeInTheDocument();
+  });
+});
+
+describe('powerLevel', () => {
+  it('maps the raw power currency down to a 0-5 badge level (round(power/4), clamped)', () => {
+    expect(powerLevel(0)).toBe(0);
+    expect(powerLevel(8)).toBe(2);
+    expect(powerLevel(13)).toBe(3);
+    expect(powerLevel(14)).toBe(4);
+    expect(powerLevel(16)).toBe(4);
+    expect(powerLevel(100)).toBe(5); // clamped, not 25 — the design's meter only has 5 cells
+  });
+});
+
+describe('olympus.json tier assignment', () => {
+  it('grants modelTier "best" to exactly the gods whose powerLevel is >= 4', () => {
+    const scenario = JSON.parse(readFileSync(OLYMPUS_PATH, 'utf-8')) as {
+      agents: { name: string; startingPower: number; modelTier: string }[];
+    };
+    for (const persona of scenario.agents) {
+      const expectedTier = powerLevel(persona.startingPower) >= 4 ? 'best' : 'standard';
+      expect(
+        persona.modelTier,
+        `${persona.name}: power ${persona.startingPower} -> level ${powerLevel(persona.startingPower)}, expected modelTier '${expectedTier}'`,
+      ).toBe(expectedTier);
+    }
+    // Sanity check the scenario actually exercises both tiers.
+    expect(scenario.agents.some((p) => p.modelTier === 'best')).toBe(true);
+    expect(scenario.agents.some((p) => p.modelTier === 'standard')).toBe(true);
   });
 });

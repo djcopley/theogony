@@ -66,6 +66,18 @@ is the source of truth; every scenario is validated against it on load). Top-lev
   characterization), `tools` (which tool ids this god may call), `modelTier` (`'standard'` /
   `'best'`, or any string your provider's tier map understands), `icon` (a glyph *name*, not an
   emoji — see below), `startingPower`, `startingTrust`, `startingLocation`.
+
+  **Two different power scales, don't confuse them.** `startingPower` (and the engine's running
+  `agent.power`) is an unbounded currency — `scenarios/triad.json` runs it around 85-100,
+  `scenarios/olympus.json` around 8-16, and it only ever grows or shrinks by whatever deltas your
+  scenario's events apply. The console's `AgentBadge` power meter, by contrast, is a fixed 0-5
+  fill level (five pips, full stop) — every view converts the currency down to that level through
+  one shared helper, `powerLevel()` in `packages/console/src/ds/agent-badge.tsx`
+  (`clamp(round(power / 4), 0, 5)`), rather than each view inventing its own math. When authoring
+  a scenario, pick a `modelTier` of `'best'` for the gods whose `startingPower` clears
+  `powerLevel(startingPower) >= 4` (i.e. `startingPower >= 14` under the current mapping) and
+  `'standard'` for the rest — `packages/console/test/ds.test.tsx` asserts `olympus.json` actually
+  satisfies this so a future power tweak can't silently break the tier split.
 - `locations`: a record of location id -> `{ name, connections (id -> travel cost), capacity,
   properties, population, x, y }`. `x`/`y` (0-100) place the location on the console's map; a
   location can omit them and the console falls back to an even circular layout.

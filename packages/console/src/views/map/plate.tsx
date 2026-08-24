@@ -2,7 +2,7 @@ import type { AgentId, Scenario, SimEvent, WorldState } from '@theogony/core';
 import { useEffect, useRef, useState } from 'react';
 import type { Prefs } from '../../data/store';
 import type { AgentBadgeProps, Faction } from '../../ds';
-import { AgentBadge, DEITY_GLYPHS, LocationNode } from '../../ds';
+import { AgentBadge, DEITY_GLYPHS, LocationNode, powerLevel } from '../../ds';
 import { locationFaction } from './derive';
 import type { Intent } from './intent-arrows';
 import { IntentArrows } from './intent-arrows';
@@ -99,7 +99,7 @@ function agentBadgeProps(
     agentId,
     name: agent?.name ?? agentId,
     faction: (agent?.faction ?? 'none') as Faction,
-    power: agent?.power ?? 0,
+    power: powerLevel(agent?.power ?? 0),
     inactive: agent ? !agent.alive : false,
     ...(agent?.domain ? { domain: agent.domain } : {}),
     ...(glyph ? { glyph } : {}),

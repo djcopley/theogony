@@ -3,7 +3,7 @@ import { useMemo, useState } from 'react';
 import { computeProjections } from '../data/projections';
 import { useStore } from '../data/store';
 import type { Faction } from '../ds';
-import { AgentBadge, DEITY_GLYPHS, Glyph, SYSTEM_GLYPHS, StatDelta } from '../ds';
+import { AgentBadge, DEITY_GLYPHS, Glyph, SYSTEM_GLYPHS, StatDelta, powerLevel } from '../ds';
 
 /* Roster view, per design-notes §2.2 exactly: 34px header (count + sort toggles), 28px column
    header row, scrollable 8-column rows, fixed death-alert footer. Everything derives from the
@@ -300,7 +300,7 @@ export function RosterView() {
               name={row.name}
               domain={row.domain}
               faction={row.faction as Faction}
-              power={row.power}
+              power={powerLevel(row.power)}
               size="row"
               inactive={row.dead}
               {...(row.glyph ? { glyph: row.glyph } : {})}

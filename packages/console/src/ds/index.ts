@@ -13,6 +13,7 @@ export {
   AgentBadge,
   PowerMeter,
   BADGE_HUE,
+  powerLevel,
   type AgentBadgeProps,
   type PowerMeterProps,
 } from './agent-badge';

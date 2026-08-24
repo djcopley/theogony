@@ -19,6 +19,20 @@ export const BADGE_HUE: Record<Faction, [string, string]> = {
   none: ['var(--f-none)', 'var(--n-8)'],
 };
 
+/**
+ * Maps the engine's raw power currency (`agent.power`, unbounded — the triad scenario runs
+ * ~85-100, olympus runs ~8-16) down to the design's 0-5 badge fill level. `AgentBadge`'s `power`
+ * prop is itself already a 0-5 level (it just clamps to that range, see `p` below) — every call
+ * site that holds the raw currency (roster rows, map occupants/traveling tokens, the inspector
+ * header, the relationship graph) must run it through this ONE helper first rather than passing
+ * the currency straight through (Task 21 fix round 1: they previously all did, silently
+ * saturating every agent with power >= 5 at a full 5-pip meter with no way to tell them apart).
+ * Scenario authors use the same helper to decide `modelTier: 'best'` (power level >= 4).
+ */
+export function powerLevel(power: number): number {
+  return Math.max(0, Math.min(5, Math.round(power / 4)));
+}
+
 type BadgeSize = 'inline' | 'row' | 'token';
 
 const BADGE_SIZES: Record<BadgeSize, { box: string; glyph: number; font: string; radius: string }> =

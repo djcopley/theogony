@@ -3,7 +3,7 @@ import { useMemo } from 'react';
 import { computeProjections } from '../../data/projections';
 import { useStore } from '../../data/store';
 import type { Faction } from '../../ds';
-import { AgentBadge, DEITY_GLYPHS } from '../../ds';
+import { AgentBadge, DEITY_GLYPHS, powerLevel } from '../../ds';
 import { InspectorRail } from './rail';
 import { BeliefsTab } from './tabs-beliefs';
 import { ContextTab } from './tabs-context';
@@ -116,7 +116,7 @@ export function InspectorView() {
             name={agent.name}
             domain={agent.domain}
             faction={faction}
-            power={agent.power}
+            power={powerLevel(agent.power)}
             size="row"
             showDomain
             {...(glyph ? { glyph } : {})}

@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { computeProjections } from '../data/projections';
 import { useStore } from '../data/store';
 import type { EdgeKind, Faction } from '../ds';
-import { AgentBadge, DEITY_GLYPHS, EDGE_KIND, TrustEdge } from '../ds';
+import { AgentBadge, DEITY_GLYPHS, EDGE_KIND, TrustEdge, powerLevel } from '../ds';
 
 /* Relationship graph view, per design-notes §2.4: 34px header (legend + flip note) / `1fr`
    plate (ResizeObserver-measured, agent tokens on a circle, TrustEdge map lines in pixel
@@ -105,8 +105,14 @@ export function computeGraphEdges(
       const pastDebtVal = past.debt[from]?.[to] ?? 0;
       const pastKind = edgeKindFor(pastTrustVal, pastDebtVal);
 
+      // A "flip" is any change in kind across the window — including a brand-new edge that
+      // didn't exist (pastKind === null) 6 ticks ago. A real-kind-to-real-kind change gets the
+      // "flipped {old} {oldVal} → {new} {newVal}" sentence; a no-edge-to-real-edge appearance
+      // gets the design's other pattern, "turned to {kind}" (design-notes §4, e.g. "Apollo →
+      // Poseidon turned to enmity at t416") — there's no meaningful "old kind/value" to report
+      // when there was no edge at all. Both forms highlight the edge the same way.
       let flipped = false;
-      if (pastKind && pastKind !== kind) {
+      if (pastKind !== kind) {
         flipped = true;
         let flipTick = tick;
         for (let t = windowStart + 1; t <= tick; t++) {
@@ -118,11 +124,16 @@ export function computeGraphEdges(
             break;
           }
         }
-        const oldVal = pastKind === 'debt' ? pastDebtVal : pastTrustVal;
-        const newVal = kind === 'debt' ? debtVal : trustVal;
-        flipSentences.push(
-          `${personaName(scenario, from)} → ${personaName(scenario, to)} flipped ${pastKind} ${formatEdgeValue(pastKind, oldVal)} → ${kind} ${formatEdgeValue(kind, newVal)} at t${flipTick}.`,
-        );
+        const names = `${personaName(scenario, from)} → ${personaName(scenario, to)}`;
+        if (pastKind) {
+          const oldVal = pastKind === 'debt' ? pastDebtVal : pastTrustVal;
+          const newVal = kind === 'debt' ? debtVal : trustVal;
+          flipSentences.push(
+            `${names} flipped ${pastKind} ${formatEdgeValue(pastKind, oldVal)} → ${kind} ${formatEdgeValue(kind, newVal)} at t${flipTick}.`,
+          );
+        } else {
+          flipSentences.push(`${names} turned to ${kind} at t${flipTick}.`);
+        }
       }
 
       edges.push({
@@ -377,7 +388,7 @@ export function GraphView() {
                 size="token"
                 name={agent?.name ?? id}
                 faction={(agent?.faction ?? 'none') as Faction}
-                power={agent?.power ?? 0}
+                power={powerLevel(agent?.power ?? 0)}
                 inactive={agent ? !agent.alive : false}
                 {...(glyph ? { glyph } : {})}
               />

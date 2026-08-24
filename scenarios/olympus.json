@@ -32,7 +32,7 @@
       "tools": ["speak", "travel", "smite", "bless", "swear-oath", "send-message"],
       "modelTier": "best",
       "icon": "crown",
-      "startingPower": 13,
+      "startingPower": 14,
       "startingTrust": {
         "zeus": 0.5,
         "athena": 0.1,
@@ -67,7 +67,7 @@
       "tools": ["speak", "travel", "smite", "bless", "swear-oath", "send-message"],
       "modelTier": "best",
       "icon": "trident-shield",
-      "startingPower": 14,
+      "startingPower": 15,
       "startingTrust": {
         "zeus": 0.1,
         "hades": 0.1,

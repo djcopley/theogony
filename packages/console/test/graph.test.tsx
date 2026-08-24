@@ -232,6 +232,34 @@ describe('computeGraphEdges', () => {
     expect(edge?.flipped).toBe(false);
     expect(flipNote).toBe(NO_FLIP_TEXT);
   });
+
+  it('highlights and notes a brand-new edge (no edge 6 ticks ago) with the "turned to" form', () => {
+    // No seed trust at all between poseidon and zeus: the pair starts with no edge.
+    const s = scenario({ trust: {} });
+    // At tick 8, zeus sends poseidon a favor: poseidon now owes zeus +1 debt (>= the debt
+    // threshold), so the poseidon -> zeus edge appears out of nothing.
+    const events: SimEvent[] = [
+      ev({
+        tick: 8,
+        seq: 0,
+        type: 'message.sent',
+        actor: 'zeus',
+        payload: { from: 'zeus', to: 'poseidon', favor: true },
+      }),
+    ];
+    const { edges, flipNote } = computeGraphEdges(s, events, 'branch-a', 10, agentIds);
+    const edge = edges.find((e) => e.from === 'poseidon' && e.to === 'zeus');
+    expect(edge?.kind).toBe('debt');
+    expect(edge?.flipped).toBe(true);
+    expect(flipNote).toBe('Poseidon → Zeus turned to debt at t8.');
+  });
+
+  it('does not treat a still-absent edge (near-zero at both ticks) as a flip', () => {
+    const s = scenario({ trust: {} });
+    const { edges, flipNote } = computeGraphEdges(s, [], 'branch-a', 10, agentIds);
+    expect(edges.find((e) => e.from === 'poseidon' && e.to === 'zeus')).toBeUndefined();
+    expect(flipNote).toBe(NO_FLIP_TEXT);
+  });
 });
 
 describe('GraphView (rendered)', () => {
