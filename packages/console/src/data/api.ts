@@ -17,6 +17,8 @@ export interface RunStatus {
     error?: string | undefined;
   }[];
   tokens: { perTick: number; total: number };
+  stepping: boolean;
+  playing: boolean;
 }
 
 export interface RunListEntry {
@@ -87,6 +89,9 @@ async function req<T>(path: string, init?: RequestInit): Promise<T> {
     const body = await res.text().catch(() => '');
     throw new Error(`${init?.method ?? 'GET'} ${path} -> ${res.status}: ${body}`);
   }
+  if (res.status === 204) {
+    return undefined as T;
+  }
   return (await res.json()) as T;
 }
 
@@ -117,6 +122,10 @@ export const api = {
       headers: JSON_HEADERS,
       body: JSON.stringify({ scenario, provider, tokenCeiling }),
     });
+  },
+
+  deleteRun(runId: RunId): Promise<void> {
+    return req(`/api/runs/${runId}`, { method: 'DELETE' });
   },
 
   status(runId: RunId): Promise<RunStatus> {

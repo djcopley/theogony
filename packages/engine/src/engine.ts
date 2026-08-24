@@ -57,9 +57,15 @@ export interface Engine {
     runStatus: RunRow['status'];
     stalledCause?: StalledCause;
     agents: AgentTickStatus[];
+    stepping: boolean;
+    playing: boolean;
   };
   /** Runs exactly one tick to 'narrated' (narration itself is async, Task 12). */
   step(): Promise<void>;
+  /** Resolves once any in-flight step finishes; never starts one. */
+  settle(): Promise<void>;
+  /** Fires when `status().stepping` or `status().playing` flips. Returns an unsubscribe function. */
+  onStatusChange(cb: () => void): () => void;
   runContinuous(delayMs: number, until?: () => boolean): Promise<void>;
   pause(): void;
   fork(atTick: number, name: string): BranchId;
@@ -113,10 +119,30 @@ export function createEngine(deps: EngineDeps): Engine {
 
   let branch = rootBranchId;
   let paused = false;
-  // Important 5: true for the duration of any in-progress machine.step() call — guards
+  // Important 5: set for the duration of any in-progress machine.step() call — guards
   // intervene() against the seq-collision race described on InterventionInFlightError above.
-  let stepInFlight = false;
+  let inFlight: Promise<void> | null = null;
+  let playing = false;
   const listeners = new Set<(events: SimEvent[]) => void>();
+  const statusListeners = new Set<() => void>();
+  const notifyStatus = (): void => {
+    for (const cb of statusListeners) {
+      cb();
+    }
+  };
+
+  const runStep = (): Promise<void> => {
+    if (inFlight) {
+      return inFlight;
+    }
+    const p = machine.step(branch).finally(() => {
+      inFlight = null;
+      notifyStatus();
+    });
+    inFlight = p;
+    notifyStatus();
+    return p;
+  };
 
   // The three-layer assembler (Task 8): `deps.assembler` (a plain function) remains the seam
   // tests can override; the reflect-request builder always uses the real internals since it
@@ -215,16 +241,17 @@ export function createEngine(deps: EngineDeps): Engine {
         runStatus: run?.status ?? 'active',
         ...(run?.stalledCause ? { stalledCause: run.stalledCause } : {}),
         agents: machine.statuses(),
+        stepping: inFlight !== null,
+        playing,
       };
     },
 
-    async step(): Promise<void> {
-      stepInFlight = true;
-      try {
-        await machine.step(branch);
-      } finally {
-        stepInFlight = false;
-      }
+    step(): Promise<void> {
+      return runStep();
+    },
+
+    settle(): Promise<void> {
+      return (inFlight ?? Promise.resolve()).catch(() => undefined);
     },
 
     async runContinuous(delayMs: number, until?: () => boolean): Promise<void> {
@@ -234,17 +261,19 @@ export function createEngine(deps: EngineDeps): Engine {
       // tick/machine.ts) leaves `paused` (this closure's local flag) false, so without this check
       // the loop would busy-spin no-op `step()` calls forever instead of actually stopping.
       const runStillActive = (): boolean => (repo.getRun(runId)?.status ?? 'active') === 'active';
-      while (!paused && runStillActive() && !(until?.() ?? false)) {
-        stepInFlight = true;
-        try {
-          await machine.step(branch);
-        } finally {
-          stepInFlight = false;
+      playing = true;
+      notifyStatus();
+      try {
+        while (!paused && runStillActive() && !(until?.() ?? false)) {
+          await runStep();
+          if (paused || !runStillActive() || (until?.() ?? false)) {
+            break;
+          }
+          await new Promise<void>((resolve) => setTimeout(resolve, delayMs));
         }
-        if (paused || !runStillActive() || (until?.() ?? false)) {
-          break;
-        }
-        await new Promise<void>((resolve) => setTimeout(resolve, delayMs));
+      } finally {
+        playing = false;
+        notifyStatus();
       }
     },
 
@@ -263,8 +292,15 @@ export function createEngine(deps: EngineDeps): Engine {
       };
     },
 
+    onStatusChange(cb: () => void): () => void {
+      statusListeners.add(cb);
+      return () => {
+        statusListeners.delete(cb);
+      };
+    },
+
     intervene(events: NewEvent[], tick?: number): SimEvent[] {
-      if (stepInFlight) {
+      if (inFlight !== null) {
         throw new InterventionInFlightError();
       }
       const targetTick = tick ?? repo.getPhase(runId, branch)?.tick ?? 0;

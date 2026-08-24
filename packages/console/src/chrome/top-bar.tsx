@@ -56,7 +56,9 @@ export function TopBar() {
   const tick = useStore((s) => s.tick);
   const liveTick = useStore((s) => s.liveTick);
   const phase = useStore((s) => s.phase);
-  const runStatus = useStore((s) => s.runStatus);
+  const playing = useStore((s) => s.playing);
+  const stepping = useStore((s) => s.stepping);
+  const reset = useStore((s) => s.reset);
   const scenario = useStore((s) => s.scenario);
   const events = useStore((s) => s.events);
   const tokens = useStore((s) => s.tokens);
@@ -64,9 +66,10 @@ export function TopBar() {
   const returnToLive = useStore((s) => s.returnToLive);
 
   const [speedIdx, setSpeedIdx] = useState(0);
+  const [resetArmed, setResetArmed] = useState(false);
   const speed = SPEEDS[speedIdx % SPEEDS.length] ?? SPEEDS[0];
-  const playing = runStatus === 'active';
   const reviewing = tick < liveTick;
+  const stepLocked = !runId || reviewing || stepping || playing;
 
   const divergenceCount = useMemo(() => {
     if (!scenario || !branch) {
@@ -90,10 +93,22 @@ export function TopBar() {
   };
 
   const step = () => {
-    if (!runId) {
+    if (!runId || stepLocked) {
       return;
     }
     void api.step(runId);
+  };
+
+  const newRun = () => {
+    if (!runId) {
+      return;
+    }
+    if (!resetArmed) {
+      setResetArmed(true);
+      return;
+    }
+    setResetArmed(false);
+    void api.deleteRun(runId).then(() => reset());
   };
 
   const cycleSpeed = () => setSpeedIdx((i) => (i + 1) % SPEEDS.length);
@@ -124,6 +139,33 @@ export function TopBar() {
         <span className="pn-mono" style={{ color: 'var(--text-muted)' }}>
           {runId ?? '—'}
         </span>
+        {runId && (
+          <button
+            type="button"
+            onClick={newRun}
+            onBlur={() => setResetArmed(false)}
+            onKeyDown={(e) => {
+              if (e.key === 'Escape') {
+                setResetArmed(false);
+              }
+            }}
+            aria-label={
+              resetArmed
+                ? 'Confirm: delete this run and return to setup'
+                : 'End this run and return to setup'
+            }
+            title={
+              resetArmed
+                ? 'Click again to delete this run and return to setup · Esc to keep it'
+                : 'End this run and return to setup'
+            }
+            className={resetArmed ? 'pn-mono' : 'pn-ghost'}
+            style={resetButtonStyle(resetArmed)}
+          >
+            <Glyph name={SYSTEM_GLYPHS.cancel} size={12} />
+            {resetArmed && <span>reset run · confirm</span>}
+          </button>
+        )}
       </div>
 
       <Rule />
@@ -151,9 +193,15 @@ export function TopBar() {
         <button
           type="button"
           onClick={step}
-          disabled={!runId || reviewing}
-          title={reviewing ? REVIEWING_REFUSAL : 'Step one tick'}
-          style={transportButtonStyle(!runId || reviewing)}
+          disabled={stepLocked}
+          title={
+            reviewing
+              ? REVIEWING_REFUSAL
+              : stepping || playing
+                ? 'A tick is resolving — wait for it to settle'
+                : 'Step one tick'
+          }
+          style={transportButtonStyle(stepLocked)}
         >
           <Glyph name={SYSTEM_GLYPHS.step} size={16} />
         </button>
@@ -271,6 +319,27 @@ export function TopBar() {
       </div>
     </div>
   );
+}
+
+function resetButtonStyle(armed: boolean): CSSProperties {
+  return {
+    display: 'flex',
+    alignItems: 'center',
+    gap: 6,
+    height: 20,
+    padding: armed ? '0 var(--s-2)' : 0,
+    width: armed ? undefined : 20,
+    justifyContent: 'center',
+    border: `var(--line-1) solid ${armed ? 'var(--conflict-line)' : 'transparent'}`,
+    borderRadius: 'var(--r-1)',
+    background: armed ? 'var(--conflict-fill)' : 'transparent',
+    ...(armed ? { color: 'var(--conflict-hi)' } : {}),
+    cursor: 'pointer',
+    fontSize: 'var(--size-data-s)',
+    whiteSpace: 'nowrap',
+    transition:
+      'color var(--dur-state) var(--ease-state), background var(--dur-state) var(--ease-state), border-color var(--dur-state) var(--ease-state)',
+  };
 }
 
 function transportButtonStyle(disabled: boolean): CSSProperties {

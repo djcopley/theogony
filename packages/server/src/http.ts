@@ -18,6 +18,7 @@ import {
 import type { Lever } from './interventions.js';
 import type { RunEntry, RunManager } from './runs.js';
 import { UnsafeIdError, assertSafeId } from './safe-id.js';
+import { statusPayload } from './status.js';
 
 export interface HttpOptions {
   runManager: RunManager;
@@ -117,6 +118,15 @@ export function createHttpApp(opts: HttpOptions): express.Express {
         body.tokenCeiling ?? undefined,
       );
       res.status(201).json({ runId: entry.engine.runId, branch: entry.engine.currentBranch() });
+    }),
+  );
+
+  app.delete(
+    '/api/runs/:id',
+    h(async (req, res) => {
+      const entry = requireRun(runManager, req.params.id as string);
+      await runManager.deleteRun(entry.engine.runId as RunId);
+      res.status(204).end();
     }),
   );
 
@@ -366,15 +376,4 @@ export function createHttpApp(opts: HttpOptions): express.Express {
   });
 
   return app;
-}
-
-function statusPayload(entry: RunEntry): unknown {
-  const status = entry.engine.status();
-  const runId = entry.engine.runId as RunId;
-  const branch = entry.engine.currentBranch();
-  const total = entry.repo.totalTokens(runId);
-  const perTick = entry.repo
-    .listModelCalls(runId, branch, status.tick)
-    .reduce((sum, m) => sum + m.inputTokens + m.outputTokens, 0);
-  return { ...status, tokens: { perTick, total } };
 }

@@ -153,3 +153,76 @@ describe('intervention/step seq race (Important 5)', () => {
     expect(appended.every((e) => e.branchId === engine.currentBranch())).toBe(true);
   });
 });
+
+describe('concurrent step() calls', () => {
+  let repo: Repository;
+  let promptDir: string;
+
+  beforeEach(() => {
+    repo = openRepository(':memory:');
+    promptDir = mkdtempSync(join(tmpdir(), 'theogony-race-'));
+  });
+
+  afterEach(() => {
+    repo.close();
+    rmSync(promptDir, { recursive: true, force: true });
+  });
+
+  it('a step() issued while another is mid-tick joins it instead of starting a second tick', async () => {
+    const scenario = makeScenario();
+    const { provider, release } = createControllableProvider();
+    const engine = createEngine({
+      repo,
+      provider,
+      rng: createRng(scenario.seed),
+      logger: createLogger(() => {}),
+      scenario,
+      tools: TOOLS,
+      promptDir,
+    });
+
+    const first = engine.step();
+    await flush();
+    expect(engine.status().stepping).toBe(true);
+
+    const second = engine.step();
+    await flush();
+    expect(engine.status().tick).toBe(0);
+    expect(engine.status().phase).toBe('thinking');
+
+    release('zeus', { toolCalls: [] });
+    await Promise.all([first, second]);
+
+    expect(engine.status().stepping).toBe(false);
+    expect(engine.status().tick).toBe(0);
+    expect(engine.status().phase).toBe('narrated');
+    expect(
+      repo
+        .readTick(engine.runId, engine.currentBranch(), 0)
+        .filter((e) => e.type === 'agent.selected'),
+    ).toHaveLength(1);
+  });
+
+  it('status().playing reflects runContinuous being active', async () => {
+    const scenario = makeScenario();
+    const { provider, release } = createControllableProvider();
+    const engine = createEngine({
+      repo,
+      provider,
+      rng: createRng(scenario.seed),
+      logger: createLogger(() => {}),
+      scenario,
+      tools: TOOLS,
+      promptDir,
+    });
+
+    expect(engine.status().playing).toBe(false);
+    const run = engine.runContinuous(1);
+    await flush();
+    expect(engine.status().playing).toBe(true);
+    engine.pause();
+    release('zeus', { toolCalls: [] });
+    await run;
+    expect(engine.status().playing).toBe(false);
+  });
+});

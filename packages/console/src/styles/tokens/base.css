@@ -24,3 +24,6 @@ a:hover { color: var(--text-primary); border-bottom-color: var(--text-primary); 
 .pn-scroll::-webkit-scrollbar-track { background: transparent; }
 .pn-scroll::-webkit-scrollbar-thumb { background: var(--n-4); border: 3px solid transparent; background-clip: content-box; border-radius: var(--r-pill); }
 .pn-scroll::-webkit-scrollbar-thumb:hover { background-clip: content-box; background-color: var(--n-5); }
+
+.pn-ghost { color: var(--text-inactive); }
+.pn-ghost:hover, .pn-ghost:focus-visible { color: var(--text-body); background: var(--surface-raised); }

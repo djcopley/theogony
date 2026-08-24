@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { RunId, Scenario } from '@theogony/core';
 import { createRng } from '@theogony/core';
@@ -72,7 +72,12 @@ export class RunManager {
   ): Engine {
     const tools = loadTools();
     const rng = createRng(scenario.seed);
-    const provider = createProvider({ kind: providerKind }, rng);
+    const provider = createProvider(
+      providerKind === 'stub'
+        ? { kind: 'stub', stubScript: { responses: {}, fallback: 'random' } }
+        : { kind: providerKind },
+      rng,
+    );
     const logger = createLogger();
     const engine = createEngine({
       repo,
@@ -176,6 +181,24 @@ export class RunManager {
     }
     entry.repo.setTokenCeiling(runId, tokenCeiling);
     entry.scenario = { ...entry.scenario, tokenCeiling };
+    return true;
+  }
+
+  async deleteRun(runId: RunId): Promise<boolean> {
+    const entry = this.get(runId);
+    if (!entry) {
+      return false;
+    }
+    entry.engine.pause();
+    await entry.engine.settle();
+    entry.repo.close();
+    this.entries.delete(runId);
+    const dbPath = this.dbPath(runId);
+    for (const suffix of ['', '-wal', '-shm']) {
+      rmSync(`${dbPath}${suffix}`, { force: true });
+    }
+    rmSync(this.metaPath(runId), { force: true });
+    rmSync(join(this.opts.promptDir, runId), { recursive: true, force: true });
     return true;
   }
 

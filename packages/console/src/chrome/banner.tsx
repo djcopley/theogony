@@ -1,6 +1,7 @@
 import { api } from '../data/api';
 import { useStore } from '../data/store';
-import { AgentBadge, Glyph, SYSTEM_GLYPHS } from '../ds';
+import { AgentBadge, DEITY_GLYPHS, Glyph, SYSTEM_GLYPHS } from '../ds';
+import type { Faction } from '../ds';
 
 /* Banner row, per design-notes §2.9. Hidden entirely for `running`/`empty`/a plain
    operator-initiated pause — loading/stalled/budget-paused/equilibrium show a banner. Copy is
@@ -46,6 +47,7 @@ export function Banner() {
   const stalledCause = useStore((s) => s.stalledCause);
   const agents = useStore((s) => s.agents);
   const equilibrium = useStore((s) => s.equilibrium);
+  const phase = useStore((s) => s.phase);
   const setSelection = useStore((s) => s.setSelection);
   const scenario = useStore((s) => s.scenario);
   const tokens = useStore((s) => s.tokens);
@@ -136,7 +138,10 @@ export function Banner() {
   // The engine has no separate 'loading' RunRow status: "loading" is just `active` (or
   // `paused` mid-tick) with agents that haven't declared yet. The banner derives it from
   // `status().agents` rather than `runStatus` itself.
-  const stillThinking = agents.filter((a) => a.state === 'thinking' || a.state === 'idle');
+  const collecting = phase === 'assembling' || phase === 'thinking';
+  const stillThinking = collecting
+    ? agents.filter((a) => a.state === 'thinking' || a.state === 'idle')
+    : [];
   const declared = agents.filter((a) => a.state === 'declared');
 
   if (stillThinking.length > 0) {
@@ -165,9 +170,20 @@ export function Banner() {
         <span style={{ fontSize: 'var(--size-data-m)' }}>{sentence}</span>
         <div style={{ flex: 1 }} />
         <div style={{ display: 'flex', gap: 'var(--s-2)' }}>
-          {stillThinking.map((a) => (
-            <AgentBadge key={a.agent} name={a.agent} size="row" faction="none" />
-          ))}
+          {stillThinking.map((a) => {
+            const persona = (scenario?.agents ?? []).find((p) => p.name.toLowerCase() === a.agent);
+            const glyph = DEITY_GLYPHS[a.agent]?.glyph;
+            return (
+              <AgentBadge
+                key={a.agent}
+                name={persona?.name ?? a.agent}
+                size="row"
+                faction={(persona?.faction ?? DEITY_GLYPHS[a.agent]?.faction ?? 'none') as Faction}
+                {...(glyph ? { glyph } : {})}
+                showPower={false}
+              />
+            );
+          })}
         </div>
       </div>
     );

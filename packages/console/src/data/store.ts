@@ -81,6 +81,8 @@ export interface StoreState {
   runStatus: RunStatus['runStatus'] | 'empty';
   stalledCause?: RunStatus['stalledCause'] | undefined;
   agents: AgentThinkState[];
+  stepping: boolean;
+  playing: boolean;
   selection: Selection;
   events: SimEvent[];
   scenario: Scenario | null;
@@ -134,6 +136,8 @@ function emptyState(): Omit<
     runStatus: 'empty',
     stalledCause: undefined,
     agents: [],
+    stepping: false,
+    playing: false,
     selection: initialSelection,
     events: [],
     scenario: null,
@@ -163,6 +167,8 @@ export const useStore = create<StoreState>((set, get) => ({
       runStatus: payload.status.runStatus,
       stalledCause: payload.status.stalledCause,
       agents: payload.status.agents,
+      stepping: payload.status.stepping,
+      playing: payload.status.playing,
       tokens: payload.status.tokens,
       equilibrium: computeEquilibrium(payload.events, payload.branch, liveTick),
     });
@@ -178,6 +184,8 @@ export const useStore = create<StoreState>((set, get) => ({
       runStatus: status.runStatus,
       stalledCause: status.stalledCause,
       agents: status.agents,
+      stepping: status.stepping,
+      playing: status.playing,
       tokens: status.tokens,
       equilibrium: computeEquilibrium(state.events, state.branch, liveTick),
     });

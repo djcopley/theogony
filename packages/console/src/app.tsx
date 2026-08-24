@@ -82,12 +82,14 @@ export function App() {
       <TopBar />
       <Banner />
 
-      <div style={{ display: 'grid', gridTemplateColumns: '72px 1fr', minHeight: 0 }}>
+      <div style={{ gridRow: 3, display: 'grid', gridTemplateColumns: '72px 1fr', minHeight: 0 }}>
         <Rail />
         {runId ? <ViewSwitch /> : <EmptyView />}
       </div>
 
-      <Timeline />
+      <div style={{ gridRow: 4 }}>
+        <Timeline />
+      </div>
     </div>
   );
 }

@@ -1,3 +1,4 @@
+import { readdirSync } from 'node:fs';
 import request from 'supertest';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { TestHarness } from './support.js';
@@ -246,5 +247,50 @@ describe('HTTP API', () => {
       .get(`/api/runs/${runId}/agents/zeus/context`)
       .query({ branch, tick: 0 })
       .expect(200);
+  });
+});
+
+describe('DELETE /api/runs/:id', () => {
+  let harness: TestHarness;
+
+  beforeEach(() => {
+    harness = makeHarness();
+  });
+
+  afterEach(() => {
+    harness.cleanup();
+  });
+
+  it('removes the run so the console can start over from setup', async () => {
+    const { app, runsDir } = harness;
+    await request(app).post('/api/runs').send({ scenario: 'triad', provider: 'stub' }).expect(201);
+    await request(app).post('/api/runs/triad/step').expect(200);
+
+    await request(app).delete('/api/runs/triad').expect(204);
+
+    expect(readdirSync(runsDir).filter((f) => f.startsWith('triad'))).toEqual([]);
+    const runsRes = await request(app).get('/api/runs').expect(200);
+    expect(runsRes.body).toEqual([]);
+    await request(app).get('/api/runs/triad/status').expect(404);
+    await request(app).delete('/api/runs/triad').expect(404);
+
+    await request(app).post('/api/runs').send({ scenario: 'triad', provider: 'stub' }).expect(201);
+    const statusRes = await request(app).get('/api/runs/triad/status').expect(200);
+    expect(statusRes.body.tick).toBe(0);
+    expect(statusRes.body.phase).toBe('assembling');
+  });
+
+  it('stub runs act: a stepped tick carries declarations', async () => {
+    const { app } = harness;
+    await request(app).post('/api/runs').send({ scenario: 'triad', provider: 'stub' }).expect(201);
+    await request(app).post('/api/runs/triad/step').expect(200);
+    const eventsRes = await request(app)
+      .get('/api/runs/triad/events')
+      .query({ tick: 0 })
+      .expect(200);
+    const declared = (eventsRes.body as { type: string }[]).filter(
+      (e) => e.type === 'action.declared',
+    );
+    expect(declared.length).toBeGreaterThan(0);
   });
 });

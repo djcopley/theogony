@@ -10,6 +10,15 @@ import { InterventionControl } from '../ds';
    real InterventionControl arm/commit lifecycle: POST /api/runs, then step, then the store
    adopts the run (data/boot.ts). */
 
+const PROVIDERS: { id: 'stub' | 'subscription'; label: string; hint: string }[] = [
+  { id: 'subscription', label: 'claude', hint: 'Real model calls via your Claude subscription' },
+  {
+    id: 'stub',
+    label: 'stub',
+    hint: 'Zero-cost deterministic stand-in: gods pick random legal tools',
+  },
+];
+
 function cardRow(label: string, value: string) {
   return (
     <div
@@ -35,6 +44,7 @@ export function EmptyView() {
   const [scenarios, setScenarios] = useState<ScenarioSummary[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [leverState, setLeverState] = useState<LeverState>('idle');
+  const [provider, setProvider] = useState<'stub' | 'subscription'>('subscription');
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -60,7 +70,7 @@ export function EmptyView() {
     setLeverState('committing');
     setError(null);
     try {
-      const { runId } = await api.createRun(scenario.id, 'stub');
+      const { runId } = await api.createRun(scenario.id, provider);
       await api.step(runId);
       await adoptRun(runId);
       setLeverState('committed');
@@ -133,6 +143,29 @@ export function EmptyView() {
             {cardRow('divergence alarm', `threshold ${scenario.divergenceThreshold} false beliefs`)}
           </div>
         )}
+
+        <div style={{ display: 'flex', gap: 'var(--s-2)', alignItems: 'center' }}>
+          <span className="pn-label">provider</span>
+          {PROVIDERS.map((p) => (
+            <button
+              key={p.id}
+              type="button"
+              onClick={() => setProvider(p.id)}
+              title={p.hint}
+              style={{
+                padding: 'var(--s-2) var(--s-3)',
+                borderRadius: 'var(--r-1)',
+                border: `var(--line-1) solid ${p.id === provider ? 'var(--f-olympus)' : 'var(--border-hair)'}`,
+                background: p.id === provider ? 'var(--surface-selected)' : 'transparent',
+                color: 'var(--text-primary)',
+                cursor: 'pointer',
+                fontSize: 'var(--size-data-s)',
+              }}
+            >
+              {p.label}
+            </button>
+          ))}
+        </div>
 
         <InterventionControl
           label="Begin run at t0"

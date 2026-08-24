@@ -137,6 +137,7 @@ describe('Banner copy per run status', () => {
   it('lists still-thinking vs declared agents', () => {
     useStore.setState({
       runStatus: 'active',
+      phase: 'thinking',
       agents: [
         { agent: 'poseidon', state: 'thinking' },
         { agent: 'apollo', state: 'thinking' },
@@ -146,6 +147,20 @@ describe('Banner copy per run status', () => {
     render(<Banner />);
     expect(screen.getByText(/poseidon and apollo are still thinking/)).toBeInTheDocument();
     expect(screen.getByText(/zeus has declared/)).toBeInTheDocument();
+  });
+
+  it('shows no thinking banner once the tick has narrated, even with idle agents', () => {
+    useStore.setState({
+      runStatus: 'active',
+      phase: 'narrated',
+      equilibrium: false,
+      agents: [
+        { agent: 'poseidon', state: 'idle' },
+        { agent: 'apollo', state: 'idle' },
+      ],
+    });
+    const { container } = render(<Banner />);
+    expect(container.firstChild).toBeNull();
   });
 
   it('names the specific stalled cause', () => {
