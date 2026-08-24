@@ -374,9 +374,16 @@ describe('rail', () => {
     expect(screen.queryByText('levers arrive with the intervention panel')).not.toBeInTheDocument();
   });
 
-  it('shows the no-portrait placeholder', () => {
+  it("shows the inspected agent's portrait plate, credited to Commons", () => {
     setup(makeProjections());
     render(<InspectorView />);
-    expect(screen.getByText('no portrait asset')).toBeInTheDocument();
+    const img = screen.getByRole('img', { name: /Zeus of Otricoli/ });
+    expect(img).toHaveAttribute(
+      'src',
+      expect.stringContaining('commons.wikimedia.org/wiki/Special:FilePath/'),
+    );
+    expect(
+      screen.getByText('Zeus of Otricoli, Pio-Clementino · Wikimedia Commons'),
+    ).toBeInTheDocument();
   });
 });

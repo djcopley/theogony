@@ -88,6 +88,24 @@ describe('Timeline density buckets', () => {
     render(<Timeline />);
     expect(screen.queryByTitle(/^t9 ·/)).toBeNull();
   });
+
+  it('mutes the ticks after the playhead and keeps them scrubbable', () => {
+    adopt([
+      makeEvent({ tick: 4, seq: 0, type: 'agent.moved' }),
+      makeEvent({ tick: 6, seq: 0, type: 'agent.moved' }),
+      makeEvent({ tick: 8, seq: 0, type: 'agent.moved' }),
+    ]);
+    render(<Timeline />);
+    fireEvent.click(screen.getByTitle('t4 · 1 event'));
+
+    const dimmed = screen.getByTitle('t6 · 1 event');
+    expect(dimmed.style.background).toBe('var(--n-3)');
+    // Muted, not shrunk: the run's density shape must not change as the playhead moves.
+    expect(dimmed.style.height).toBe(screen.getByTitle('t4 · 1 event').style.height);
+
+    fireEvent.click(dimmed);
+    expect(useStore.getState().tick).toBe(6);
+  });
 });
 
 describe('Timeline color escalation', () => {
@@ -97,25 +115,41 @@ describe('Timeline color escalation', () => {
     );
   }
 
-  it('uses --n-5 below the low threshold', () => {
-    adopt(densityEvents(2, 2));
+  /* The bands are relative to the run's own quietest/busiest tick, not to absolute event
+     counts — a live run's ticks all carry roughly the same load, so absolute thresholds would
+     paint every bar `--conflict` and say nothing. */
+
+  it('draws a run whose ticks all carry the same load flat and neutral', () => {
+    adopt(Array.from({ length: 9 }, (_, t) => densityEvents(t, 9)).flat());
     render(<Timeline />);
-    const bar = screen.getByTitle('t2 · 2 events');
-    expect(bar.style.background).toBe('var(--n-5)');
+    for (const t of [0, 1, 2, 3]) {
+      expect(screen.getByTitle(`t${t} · 9 events`).style.background).toBe('var(--n-5)');
+    }
   });
 
-  it('uses --n-6 past the mid threshold (3)', () => {
-    adopt(densityEvents(2, 4));
+  it('reads an empty tick as a stub, not as the floor other ticks escalate against', () => {
+    adopt([...Array.from({ length: 8 }, (_, t) => densityEvents(t + 1, 9)).flat()]);
     render(<Timeline />);
-    const bar = screen.getByTitle('t2 · 4 events');
-    expect(bar.style.background).toBe('var(--n-6)');
+    expect(screen.getByTitle('t0 · 0 events').style.background).toBe('var(--n-5)');
+    expect(screen.getByTitle('t1 · 9 events').style.background).toBe('var(--n-5)');
   });
 
-  it('uses --conflict past the high threshold (6)', () => {
-    adopt(densityEvents(2, 7));
+  it('uses --n-5 for the quietest ticks of a spread run', () => {
+    adopt([...densityEvents(1, 1), ...densityEvents(2, 5), ...densityEvents(3, 9)]);
     render(<Timeline />);
-    const bar = screen.getByTitle('t2 · 7 events');
-    expect(bar.style.background).toBe('var(--conflict)');
+    expect(screen.getByTitle('t1 · 1 event').style.background).toBe('var(--n-5)');
+  });
+
+  it('uses --n-6 past the mid band', () => {
+    adopt([...densityEvents(1, 1), ...densityEvents(2, 5), ...densityEvents(3, 9)]);
+    render(<Timeline />);
+    expect(screen.getByTitle('t2 · 5 events').style.background).toBe('var(--n-6)');
+  });
+
+  it('uses --conflict for the busiest ticks of a spread run', () => {
+    adopt([...densityEvents(1, 1), ...densityEvents(2, 5), ...densityEvents(4, 9)]);
+    render(<Timeline />);
+    expect(screen.getByTitle('t4 · 9 events').style.background).toBe('var(--conflict)');
   });
 
   it('the selected tick always renders --f-olympus-hi regardless of density', () => {

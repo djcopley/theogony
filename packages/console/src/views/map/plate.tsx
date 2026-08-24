@@ -347,21 +347,18 @@ function Legend({
         padding: 0,
         cursor: 'pointer',
         opacity: active ? 1 : 0.45,
-        color: 'var(--text-muted)',
+        color: 'var(--text-body)',
         font: 'var(--w-regular) var(--size-data-s) / var(--lh-data-s) var(--font-sans)',
       }}
     >
-      <svg width="18" height="8" aria-hidden="true">
-        <line
-          x1="1"
-          y1="4"
-          x2="17"
-          y2="4"
-          stroke={color}
-          strokeWidth={1.5}
-          strokeDasharray={dashed ? '3 2' : undefined}
-        />
-      </svg>
+      <span
+        aria-hidden="true"
+        style={{
+          width: 18,
+          height: 0,
+          borderTop: `2px ${dashed ? 'dashed' : 'solid'} ${color}`,
+        }}
+      />
       {label}
     </button>
   );
@@ -373,9 +370,9 @@ function Legend({
         top: 'var(--s-5)',
         left: 'var(--s-5)',
         display: 'flex',
-        flexDirection: 'column',
-        gap: 'var(--s-2)',
-        padding: 'var(--s-3)',
+        alignItems: 'center',
+        gap: 'var(--s-5)',
+        padding: 'var(--s-3) var(--s-5)',
         borderRadius: 'var(--r-2)',
         background: 'color-mix(in oklab, var(--surface-panel) 88%, transparent)',
         border: 'var(--line-1) solid var(--border-hair)',
@@ -407,10 +404,10 @@ function Legend({
           data-testid="legend-density-dot"
           style={{
             display: 'inline-block',
-            width: 8,
-            height: 8,
+            width: 10,
+            height: 10,
             borderRadius: '50%',
-            background: 'color-mix(in oklab, var(--n-7) 60%, transparent)',
+            background: 'color-mix(in oklab, var(--n-7) 30%, transparent)',
           }}
         />
         mortal density

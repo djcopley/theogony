@@ -161,8 +161,9 @@ export function IntentArrows({
     return null;
   }
   const visible = pastTick ? intents.filter((i) => i.outcome !== 'pending') : intents;
+  const chips: { intent: Intent; at: Point }[] = [];
 
-  return (
+  const svg = (
     <svg
       viewBox="0 0 100 100"
       preserveAspectRatio="none"
@@ -193,7 +194,7 @@ export function IntentArrows({
               r={7}
               fill="none"
               stroke={color}
-              strokeWidth={1.5}
+              strokeWidth={1.6}
               vectorEffect="non-scaling-stroke"
               strokeDasharray={dashed ? '5 4' : undefined}
             />
@@ -203,7 +204,9 @@ export function IntentArrows({
         if (!fromPos || !toPos) {
           return null;
         }
-        const mid = bezierMidpoint(fromPos, toPos);
+        if (intent.outcome === 'failed') {
+          chips.push({ intent, at: bezierMidpoint(fromPos, toPos) });
+        }
 
         return (
           <g key={intent.id}>
@@ -213,31 +216,46 @@ export function IntentArrows({
               d={bezierPath(fromPos, toPos)}
               fill="none"
               stroke={color}
-              strokeWidth={1.5}
+              strokeWidth={1.6}
               strokeLinecap="round"
               vectorEffect="non-scaling-stroke"
               strokeDasharray={dashed ? '5 4' : undefined}
             />
-            {intent.outcome === 'failed' && (
-              <text
-                data-testid={`intent-failed-${intent.id}`}
-                x={mid.x}
-                y={mid.y}
-                textAnchor="middle"
-                fill="var(--conflict-hi)"
-                style={{
-                  fontFamily: 'var(--font-mono)',
-                  fontWeight: 'var(--w-bold)',
-                  fontSize: 3,
-                  textTransform: 'uppercase',
-                }}
-              >
-                failed
-              </text>
-            )}
+            <circle cx={toPos.x} cy={toPos.y} r={0.7} fill={color} />
           </g>
         );
       })}
     </svg>
+  );
+
+  return (
+    <div style={{ position: 'absolute', inset: 0, pointerEvents: 'none' }} aria-hidden="true">
+      {svg}
+      {chips.map(({ intent, at }) => (
+        <span
+          key={`${intent.id}-chip`}
+          data-testid={`intent-failed-${intent.id}`}
+          style={{
+            position: 'absolute',
+            left: `${at.x}%`,
+            top: `${at.y}%`,
+            transform: 'translate(-50%, -50%)',
+            display: 'inline-flex',
+            alignItems: 'center',
+            padding: '1px 5px',
+            borderRadius: 'var(--r-2)',
+            border: 'var(--line-1) solid var(--conflict-line)',
+            background: 'var(--conflict-fill)',
+            font: 'var(--w-bold) var(--size-data-s) / 1.3 var(--font-sans)',
+            letterSpacing: 'var(--track-label)',
+            textTransform: 'uppercase',
+            color: 'var(--conflict-hi)',
+            whiteSpace: 'nowrap',
+          }}
+        >
+          failed
+        </span>
+      ))}
+    </div>
   );
 }

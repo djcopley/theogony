@@ -17,6 +17,7 @@
 <link rel="stylesheet" href="_ds/pantheon-design-system-20571611-7306-4498-8258-d25a3461a64b/tokens/base.css">
 <link rel="stylesheet" href="_ds/pantheon-design-system-20571611-7306-4498-8258-d25a3461a64b/styles.css">
 <script src="_ds/pantheon-design-system-20571611-7306-4498-8258-d25a3461a64b/_ds_bundle.js"></script>
+<script src="./image-slot.js"></script>
 <style>
 html, body { height: 100%; overflow: hidden; }
 </style>
@@ -27,7 +28,7 @@ html, body { height: 100%; overflow: hidden; }
   <div style="display: flex; align-items: stretch; min-width: 0; overflow: hidden; border-bottom: 1px solid var(--border-line); background: var(--surface-panel);">
     <div style="flex: 0 0 auto; display: flex; align-items: center; gap: var(--s-4); padding: 0 var(--s-5); border-right: 1px solid var(--border-hair);">
       <span style="color: var(--text-primary); font: var(--w-bold) var(--size-data-s) / 1 var(--font-sans); letter-spacing: 0.18em;">PANTHEON</span>
-      <span class="pn-mono" style="font-size: var(--size-data-s); color: var(--text-muted);">run_41</span>
+      <span class="pn-mono" style="font-size: var(--size-data-s); color: var(--text-muted);">{{ runLabel }}</span>
     </div>
 
     <div style="display: flex; align-items: center; gap: var(--s-2); padding: 0 var(--s-4); border-right: 1px solid var(--border-hair);">
@@ -44,16 +45,16 @@ html, body { height: 100%; overflow: hidden; }
       <button type="button" onClick="{{ cycleSpeed }}" title="Tick speed" class="pn-mono" style="height: 26px; padding: 0 var(--s-3); background: transparent; border: 1px solid var(--border-strong); border-radius: 2px; color: var(--text-body); font-size: var(--size-data-s); cursor: pointer;" style-hover="background: var(--surface-hover); color: var(--text-primary);">{{ speedLabel }}</button>
     </div>
 
-    <div style="flex: 0 0 auto; display: flex; align-items: center; gap: var(--s-3); padding: 0 var(--s-4); border-right: 1px solid var(--border-hair);">
+    <div style="flex: 0 1 auto; min-width: 0; display: flex; align-items: center; gap: var(--s-3); padding: 0 var(--s-3); border-right: 1px solid var(--border-hair); overflow: hidden;">
       <span class="pn-mono" style="font-size: var(--size-data-l); color: var(--text-primary);">{{ tickLabel }}</span>
-      <span style="display: flex; align-items: center; gap: 3px;">
-        <span title="agents declare one action each" style="padding: 2px 5px; border-radius: 2px; font: var(--w-bold) var(--size-data-s) / 1.3 var(--font-sans); letter-spacing: 0.02em; white-space: nowrap; background: {{ ph1bg }}; color: {{ ph1fg }};">DECLARATION</span>
-        <span title="declarations are adjudicated against each other and the world" style="padding: 2px 5px; border-radius: 2px; font: var(--w-bold) var(--size-data-s) / 1.3 var(--font-sans); letter-spacing: 0.02em; white-space: nowrap; background: {{ ph2bg }}; color: {{ ph2fg }};">RESOLUTION</span>
-        <span title="world state, power, worship and beliefs update" style="padding: 2px 5px; border-radius: 2px; font: var(--w-bold) var(--size-data-s) / 1.3 var(--font-sans); letter-spacing: 0.02em; white-space: nowrap; background: {{ ph3bg }}; color: {{ ph3fg }};">CONSEQUENCE</span>
+      <span style="display: flex; align-items: center; gap: 3px; min-width: 0; overflow: hidden;">
+        <span title="agents declare one action each" style="flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; padding: 2px 5px; border-radius: 2px; font: var(--w-bold) var(--size-data-s) / 1.3 var(--font-sans); letter-spacing: 0.02em; white-space: nowrap; background: {{ ph1bg }}; color: {{ ph1fg }};">DECLARATION</span>
+        <span title="declarations are adjudicated against each other and the world" style="flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; padding: 2px 5px; border-radius: 2px; font: var(--w-bold) var(--size-data-s) / 1.3 var(--font-sans); letter-spacing: 0.02em; white-space: nowrap; background: {{ ph2bg }}; color: {{ ph2fg }};">RESOLUTION</span>
+        <span title="world state, power, worship and beliefs update" style="flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; padding: 2px 5px; border-radius: 2px; font: var(--w-bold) var(--size-data-s) / 1.3 var(--font-sans); letter-spacing: 0.02em; white-space: nowrap; background: {{ ph3bg }}; color: {{ ph3fg }};">CONSEQUENCE</span>
       </span>
     </div>
 
-    <div onClick="{{ openDivergence }}" title="Pantheon false-belief count against threshold" style="display: flex; align-items: center; gap: var(--s-3); padding: 0 var(--s-4); border-right: 1px solid var(--border-hair); cursor: pointer; background: {{ alarmBg }};">
+    <div onClick="{{ openDivergence }}" title="Pantheon false-belief count against threshold" style="flex: 0 0 auto; display: flex; align-items: center; gap: var(--s-3); padding: 0 var(--s-3); border-right: 1px solid var(--border-hair); cursor: pointer; background: {{ alarmBg }};">
       <span style="display: inline-flex; color: {{ alarmFg }};">
         <x-import component-from-global-scope="PantheonDesignSystem_205716.Glyph" name="split-cross" size="14" hint-size="14px,14px"></x-import>
       </span>
@@ -66,6 +67,13 @@ html, body { height: 100%; overflow: hidden; }
     <div style="flex: 0 0 auto; display: flex; flex-direction: column; justify-content: center; align-items: flex-end; gap: 1px; padding: 0 var(--s-4); border-left: 1px solid var(--border-hair);">
       <span class="pn-mono" style="font-size: var(--size-data-s); line-height: 1.2; color: var(--text-muted); white-space: nowrap;">{{ costPerTick }}/tick</span>
       <span class="pn-mono" style="font-size: var(--size-data-s); line-height: 1.2; color: var(--text-muted); white-space: nowrap;">{{ costTotal }} run</span>
+    </div>
+
+    <div style="flex: 0 0 auto; display: flex; align-items: center; padding: 0 var(--s-4); border-left: 1px solid var(--border-hair);">
+      <button type="button" onClick="{{ openReset }}" title="Discard this run and configure a new simulation" style="display: inline-flex; align-items: center; gap: var(--s-2); height: 26px; padding: 0 var(--s-4); background: transparent; border: 1px solid var(--border-strong); border-radius: 2px; color: var(--text-body); font: var(--w-bold) var(--size-data-s) / 1 var(--font-sans); letter-spacing: var(--track-label); text-transform: uppercase; white-space: nowrap; cursor: pointer;" style-hover="background: var(--surface-hover); color: var(--text-primary);">
+        <x-import component-from-global-scope="PantheonDesignSystem_205716.Glyph" name="plus" size="12" hint-size="12px,12px"></x-import>
+        <span>new run</span>
+      </button>
     </div>
   </div>
 
@@ -424,12 +432,16 @@ html, body { height: 100%; overflow: hidden; }
             </div>
           </div>
 
-          <div style="border-left: 1px solid var(--border-line); background: var(--surface-panel); display: flex; flex-direction: column; min-height: 0;">
-            <div style="height: 34px; display: flex; align-items: center; padding: 0 var(--panel-pad); border-bottom: 1px solid var(--border-hair);">
+          <div class="pn-scroll" style="border-left: 1px solid var(--border-line); background: var(--surface-panel); display: flex; flex-direction: column; min-height: 0; overflow-y: auto;">
+            <div style="height: 34px; flex: 0 0 auto; display: flex; align-items: center; padding: 0 var(--panel-pad); border-bottom: 1px solid var(--border-hair);">
               <span class="pn-label">portrait</span>
             </div>
-            <div style="margin: var(--panel-pad); height: 150px; border: 1px solid var(--border-hair); border-radius: 3px; background: var(--surface-inset); display: flex; align-items: center; justify-content: center; color: var(--text-inactive);">
-              <span style="font-size: var(--size-data-s);">no portrait asset</span>
+            <div style="margin: var(--panel-pad); flex: 1 1 auto; min-height: 240px; border: 1px solid var(--border-hair); border-radius: 3px; background: var(--surface-inset); position: relative; overflow: hidden;">
+              <sc-for list="{{ portraitSlots }}" as="p" hint-placeholder-count="1">
+                <div style="position: absolute; inset: 0; display: {{ p.vis }};">
+                  <image-slot id="{{ p.slotId }}" shape="rect" fit="cover" src="{{ p.src }}" credit="{{ p.credit }}" credit-href="{{ p.creditHref }}" placeholder="{{ p.ph }}"></image-slot>
+                </div>
+              </sc-for>
             </div>
             <div style="padding: 0 var(--panel-pad) var(--panel-pad); display: flex; flex-direction: column; gap: var(--s-4);">
               <span class="pn-label">at a glance</span>
@@ -578,7 +590,7 @@ html, body { height: 100%; overflow: hidden; }
         <div style="height: 100%; display: flex; align-items: flex-start; justify-content: center; overflow: auto;">
           <div style="width: 620px; margin: var(--s-9) 0; display: flex; flex-direction: column; gap: var(--s-7);">
             <div style="display: flex; flex-direction: column; gap: var(--s-4);">
-              <span class="pn-label">no simulation running</span>
+              <span class="pn-label">{{ runLabel }} · not started</span>
               <h1 style="margin: 0; font: var(--w-bold) var(--size-h1) / var(--lh-h1) var(--font-sans); letter-spacing: var(--track-tight); color: var(--text-primary);">Configure a run</h1>
               <span style="font-size: var(--size-data-l); color: var(--text-muted); text-wrap: pretty;">Nine gods, seven places, one operator. Ticks resolve in three phases and every event is recorded, so any tick can be forked later.</span>
             </div>
@@ -600,7 +612,7 @@ html, body { height: 100%; overflow: hidden; }
                 <span class="pn-mono" style="font-size: var(--size-data-m); color: var(--text-primary);">threshold 2 false beliefs</span>
               </div>
             </div>
-            <x-import component-from-global-scope="PantheonDesignSystem_205716.InterventionControl" label="Begin run at t0" glyph="play-button" tone="neutral" cost="{{ leverWhisperCost }}" consequence="Nine agents receive their first assembled context and declare. Nothing is reversible except by forking." hint-size="100%,40px"></x-import>
+            <x-import component-from-global-scope="PantheonDesignSystem_205716.InterventionControl" label="Begin {{ runLabel }} at t0" glyph="play-button" tone="neutral" cost="{{ beginCost }}" consequence="Nine agents receive their first assembled context and declare. Nothing is reversible except by forking." state="{{ beginState }}" onArm="{{ armBegin }}" onCommit="{{ commitBegin }}" onCancel="{{ cancelBegin }}" hint-size="100%,40px"></x-import>
           </div>
         </div>
       </sc-if>
@@ -616,10 +628,37 @@ html, body { height: 100%; overflow: hidden; }
       </sc-for>
       <div style="flex: 1;"></div>
       <span class="pn-mono" style="font-size: var(--size-data-s); color: var(--text-muted);">{{ scrubReadout }}</span>
-      <button type="button" onClick="{{ forkHere }}" style="display: inline-flex; align-items: center; gap: var(--s-2); height: 20px; padding: 0 var(--s-3); background: transparent; border: 1px solid var(--border-strong); border-radius: 2px; color: var(--text-body); font: var(--w-bold) var(--size-data-s) / 1 var(--font-sans); letter-spacing: var(--track-label); text-transform: uppercase; cursor: pointer;" style-hover="background: var(--surface-hover); color: var(--text-primary);">fork from here</button>
+      <button type="button" onClick="{{ forkHere }}" title="{{ forkTitle }}" style="display: inline-flex; align-items: center; gap: var(--s-2); height: 20px; padding: 0 var(--s-3); background: transparent; border: 1px solid var(--border-strong); border-radius: 2px; color: {{ forkFg }}; font: var(--w-bold) var(--size-data-s) / 1 var(--font-sans); letter-spacing: var(--track-label); text-transform: uppercase; cursor: pointer;" style-hover="background: var(--surface-hover); color: var(--text-primary);">fork from here</button>
     </div>
     <div style="flex: 1; position: relative;">{{ trackLayer }}</div>
   </div>
+
+  <sc-if value="{{ resetOpen }}">
+    <div style="position: fixed; inset: 0; z-index: 40; display: flex; align-items: center; justify-content: center; background: color-mix(in oklab, #000 62%, transparent);">
+      <div onClick="{{ closeReset }}" style="position: absolute; inset: 0;"></div>
+      <div style="position: relative; width: 520px; max-width: calc(100% - 48px); background: var(--surface-panel); border: 1px solid var(--border-line); border-radius: 5px; box-shadow: var(--shadow-overlay); display: flex; flex-direction: column;">
+        <div style="display: flex; align-items: center; justify-content: space-between; gap: var(--s-4); height: 34px; padding: 0 var(--s-6); border-bottom: 1px solid var(--border-hair);">
+          <span class="pn-label">new simulation</span>
+          <button type="button" onClick="{{ closeReset }}" title="Keep the current run" style="display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; background: transparent; border: 0; border-radius: 2px; color: var(--text-muted); cursor: pointer;" style-hover="background: var(--surface-hover); color: var(--text-primary);">
+            <x-import component-from-global-scope="PantheonDesignSystem_205716.Glyph" name="cancel" size="12" hint-size="12px,12px"></x-import>
+          </button>
+        </div>
+        <div style="padding: var(--s-6); display: flex; flex-direction: column; gap: var(--s-5);">
+          <span style="font: var(--w-bold) var(--size-h3) / var(--lh-h3) var(--font-sans); color: var(--text-primary);">Discard {{ runLabel }} and configure {{ nextRunLabel }}</span>
+          <span style="font-size: var(--size-data-m); line-height: var(--lh-data-m); color: var(--text-muted); text-wrap: pretty;">The run is discarded whole: world state, beliefs, oaths, the myth feed and every fork. Nothing is carried into the next run.</span>
+          <div style="display: flex; flex-direction: column; border: 1px solid var(--border-hair); border-radius: 3px;">
+            <sc-for list="{{ resetLoss }}" as="r" hint-placeholder-count="4">
+              <div style="display: flex; align-items: center; justify-content: space-between; gap: var(--s-5); padding: var(--s-3) var(--s-5); border-bottom: 1px solid var(--border-hair);">
+                <span style="font-size: var(--size-data-m); color: var(--text-muted);">{{ r.label }}</span>
+                <span class="pn-mono" style="font-size: var(--size-data-m); color: var(--text-primary);">{{ r.value }}</span>
+              </div>
+            </sc-for>
+          </div>
+          <x-import component-from-global-scope="PantheonDesignSystem_205716.InterventionControl" label="Discard {{ runLabel }} and start over" glyph="split-cross" tone="violating" cost="{{ resetCost }}" consequence="The simulation stops at the current tick and the console returns to run configuration. Irreversible: discarded runs cannot be replayed or forked." state="{{ resetLeverState }}" onArm="{{ armReset }}" onCommit="{{ commitReset }}" onCancel="{{ cancelReset }}" hint-size="100%,40px"></x-import>
+        </div>
+      </div>
+    </div>
+  </sc-if>
 </div>
 
 </x-dc>
@@ -635,6 +674,41 @@ const D = {
   aphrodite: { name: 'Aphrodite', domain: 'desire', glyph: 'dove', faction: 'cyprus', power: 3 },
   hephaestus: { name: 'Hephaestus', domain: 'craft', glyph: 'anvil', faction: 'forge', power: 2 }
 };
+
+/* Portrait plates: ancient sculpture from Wikimedia Commons, served through
+   Special:FilePath so the console never carries binaries. A dropped file
+   overrides the src; clearing the drop reveals it again. */
+const PORTRAIT_FILE = {
+  zeus: 'Zeus Otricoli Pio-Clementino Inv257.jpg',
+  hera: 'Testa di era tipo ludovisi, copia antoniniana da un orig. greco del 350-300 ac ca.jpg',
+  athena: 'Bust of Athena from the Villa of the Papyri in Herculaneum.jpg',
+  poseidon: 'Marble statue of Poseidon from Melos. 125-100 B.C.jpg',
+  hermes: 'Hermes Alcamene Chiaramonti Inv1211.jpg',
+  apollo: 'Head Omphalos Apollo Louvre Ma691.jpg',
+  hades: 'Hades Altemps Inv8584 n2.jpg',
+  aphrodite: 'Aphrodite Esquiline head.jpg',
+  hephaestus: 'Hephaestus, findspot unknown, 1st or 2nd century CE copy or adaptation of Greek original - Nelson-Atkins Museum of Art - DSC08202.JPG'
+};
+const PORTRAIT_LABEL = {
+  zeus: 'Zeus of Otricoli, Pio-Clementino',
+  hera: 'Head of Hera, Ludovisi type',
+  athena: 'Athena, Villa of the Papyri',
+  poseidon: 'Poseidon of Melos, NAMA 235',
+  hermes: 'Hermes of Alkamenes, Chiaramonti',
+  apollo: 'Apollo Omphalos, Louvre Ma 691',
+  hades: 'Bust of Hades, Palazzo Altemps',
+  aphrodite: 'Esquiline Aphrodite, head',
+  hephaestus: 'Hephaestus, Nelson-Atkins'
+};
+const PORTRAIT_SRC = {};
+const PORTRAIT_CREDIT = {};
+const PORTRAIT_HREF = {};
+Object.keys(PORTRAIT_FILE).forEach((k) => {
+  const f = encodeURIComponent(PORTRAIT_FILE[k]);
+  PORTRAIT_SRC[k] = 'https://commons.wikimedia.org/wiki/Special:FilePath/' + f + '?width=600';
+  PORTRAIT_CREDIT[k] = PORTRAIT_LABEL[k] + ' · Wikimedia Commons';
+  PORTRAIT_HREF[k] = 'https://commons.wikimedia.org/wiki/File:' + f;
+});
 
 const LOC_FACTION = {
   olympus: 'olympus', parthenon: 'olympus', delphi: 'oracle', aegean: 'sea',
@@ -735,8 +809,39 @@ class Component extends DCLogic {
     composer: 'Let the strait be closed until the harvest is counted, and let the one who closes it answer for the grain.',
     theme: 'dark',
     density: 'compact',
-    motion: 'auto'
+    motion: 'auto',
+    runSeq: 41,
+    runStart: 372,
+    forked: true,
+    pendingRun: false,
+    resetOpen: false,
+    resetLever: 'idle',
+    beginLever: 'idle'
   };
+
+  runId() { return 'run_' + this.state.runSeq; }
+
+  beginRun = () => this.setState({ pendingRun: false, beginLever: 'idle', playing: true, tick: 0, phase: 0 });
+
+  discardRun = () => this.setState((s) => ({
+    runSeq: s.runSeq + 1,
+    pendingRun: true,
+    forked: false,
+    resetOpen: false,
+    resetLever: 'idle',
+    beginLever: 'idle',
+    playing: false,
+    tick: 0,
+    phase: 0,
+    runStart: 0,
+    view: 'map',
+    branch: 'run_41',
+    place: 'aegean',
+    agent: 'poseidon',
+    expanded: {},
+    levers: {},
+    log: []
+  }));
 
   agent(k) { return { ...D[k], key: k }; }
 
@@ -864,20 +969,31 @@ class Component extends DCLogic {
 
   track() {
     const R = React.createElement;
-    const first = 372, last = 430, cur = this.state.tick;
-    const density = { 384: 3, 391: 5, 397: 2, 402: 7, 411: 9, 414: 4, 417: 6, 418: 8 };
+    if (this.state.pendingRun) {
+      return R('div', {
+        style: {
+          position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', gap: 'var(--s-4)',
+          padding: '0 var(--s-5)', fontSize: 'var(--size-data-s)', color: 'var(--text-inactive)'
+        }
+      }, R('span', { className: 'pn-mono' }, 't0'),
+         R('span', null, 'no ticks recorded · run this simulation to build a timeline'));
+    }
+    const first = this.state.runStart, cur = this.state.tick;
+    const last = Math.max(first + 58, cur);
+    const density = first === 372 ? { 384: 3, 391: 5, 397: 2, 402: 7, 411: 9, 414: 4, 417: 6, 418: 8 } : { 2: 3, 4: 6, 7: 2, 9: 8, 12: 4, 15: 7, 18: 5 };
     const bars = [];
     for (let t = first; t <= last; t++) {
-      const d = density[t] || (t % 3 === 0 ? 1 : 0);
+      const future = t > cur;
+      const d = future ? 0 : (density[t] || (t % 3 === 0 ? 1 : 0));
       const h = 6 + d * 3.6;
       const sel = t === cur;
       bars.push(R('div', {
         key: t,
         onClick: () => this.setState({ tick: t, phase: 0, playing: false }),
-        title: 't' + t + ' — ' + d + ' events',
+        title: future ? 't' + t + ' — not yet run' : 't' + t + ' — ' + d + ' events',
         style: {
           position: 'relative', flex: 1, height: h, minWidth: 2, cursor: 'pointer',
-          background: sel ? 'var(--f-olympus-hi)' : t > cur ? 'var(--n-3)' : d > 6 ? 'var(--conflict)' : d > 3 ? 'var(--n-6)' : 'var(--n-5)',
+          background: sel ? 'var(--f-olympus-hi)' : future ? 'var(--n-3)' : d > 6 ? 'var(--conflict)' : d > 3 ? 'var(--n-6)' : 'var(--n-5)',
           transition: 'background var(--dur-state) var(--ease-state)'
         }
       }));
@@ -1167,7 +1283,7 @@ class Component extends DCLogic {
       equilibrium: { fg: 'var(--pending-hi)', bg: 'var(--pending-fill)', line: 'var(--pending-line)', glyph: 'hourglass', label: 'equilibrium', text: 'No belief, power or worship change for 40 ticks. Nothing is being contested. A fate card is the cheapest way to break it.' }
     }[rs];
     const s = this.state;
-    const empty = rs === 'empty';
+    const empty = rs === 'empty' || s.pendingRun;
     return {
       runState: rs,
       isEmpty: empty,
@@ -1268,6 +1384,15 @@ class Component extends DCLogic {
     const bl = this.beliefs(k);
     return {
       isInspector: s.view === 'inspector',
+      portraitSlots: Object.keys(D).map((key) => ({
+        key,
+        slotId: 'portrait_' + key,
+        ph: 'Drop portrait · ' + D[key].name,
+        src: PORTRAIT_SRC[key] || '',
+        credit: PORTRAIT_CREDIT[key] || '',
+        creditHref: PORTRAIT_HREF[key] || '',
+        vis: key === k ? 'block' : 'none'
+      })),
       insName: a.name,
       insDomain: a.domain,
       insGlyph: a.glyph,
@@ -1364,7 +1489,7 @@ class Component extends DCLogic {
       ? { bg: 'color-mix(in oklab, var(--f-olympus) 30%, transparent)', fg: 'var(--text-primary)' }
       : { bg: 'transparent', fg: 'var(--text-inactive)' };
     const p1 = pill(phase === 0), p2 = pill(phase === 1), p3 = pill(phase === 2);
-    const divergence = 3, threshold = this.props.divergenceThreshold ?? 2;
+    const divergence = s.pendingRun ? 0 : 3, threshold = this.props.divergenceThreshold ?? 2;
     const lit = divergence >= threshold;
 
     const clearExpanded = (e) => {
@@ -1410,14 +1535,43 @@ class Component extends DCLogic {
       phaseWord: this.phaseName(),
       ph1bg: p1.bg, ph1fg: p1.fg, ph2bg: p2.bg, ph2fg: p2.fg, ph3bg: p3.bg, ph3fg: p3.fg,
       transportGlyph: s.playing ? 'pause-button' : 'play-button',
-      transportLabel: s.playing ? 'hold' : 'run',
-      togglePlay: () => this.setState({ playing: !s.playing }),
-      stepTick: () => { this.setState({ playing: false }); this.advance(); },
-      stepBack: () => this.setState({ playing: false, tick: Math.max(372, s.tick - 1), phase: 0 }),
+      transportLabel: s.pendingRun ? 'start' : s.playing ? 'hold' : 'run',
+      togglePlay: () => s.pendingRun ? this.beginRun() : this.setState({ playing: !s.playing }),
+      stepTick: () => { if (s.pendingRun) return this.beginRun(); this.setState({ playing: false }); this.advance(); },
+      stepBack: () => this.setState({ playing: false, tick: Math.max(s.runStart, s.tick - 1), phase: 0 }),
       cycleSpeed: () => this.setState({ speed: s.speed === 4 ? 1 : s.speed * 2 }),
       speedLabel: s.speed + 'x',
+
+      runLabel: this.runId(),
+      nextRunLabel: 'run_' + (s.runSeq + 1),
+      resetOpen: s.resetOpen,
+      openReset: () => this.setState({ resetOpen: true, playing: false, resetLever: 'idle' }),
+      closeReset: () => this.setState({ resetOpen: false, resetLever: 'idle' }),
+      resetLeverState: s.resetLever,
+      armReset: () => this.setState({ resetLever: 'armed' }),
+      cancelReset: () => this.setState({ resetLever: 'idle' }),
+      commitReset: this.discardRun,
+      resetLoss: [
+        { label: 'ticks elapsed', value: 't' + s.tick },
+        { label: 'events recorded', value: (s.tick * 7 + 12).toLocaleString() },
+        { label: 'operator interventions', value: String(3 + s.log.length) },
+        { label: 'forks', value: s.forked ? '1 · run_41b @t411' : 'none' },
+        { label: 'spend', value: '$183.60' }
+      ],
+      resetCost: [
+        { label: 'this run', value: 'unrecoverable', tone: 'conflict' },
+        { label: 'new run, first tick', value: '~$0.41' }
+      ],
+      beginState: s.beginLever,
+      armBegin: () => this.setState({ beginLever: 'armed' }),
+      cancelBegin: () => this.setState({ beginLever: 'idle' }),
+      commitBegin: this.beginRun,
+      beginCost: [
+        { label: 'nine first contexts', value: '~14k tokens' },
+        { label: 'per tick thereafter', value: '~$0.41' }
+      ],
       costPerTick: '$0.41',
-      costTotal: '$183.60',
+      costTotal: s.pendingRun ? '$0.00' : '$183.60',
       divergenceLabel: divergence + '/' + threshold,
       alarmBg: lit ? 'var(--conflict-fill)' : 'transparent',
       alarmFg: lit ? 'var(--conflict-hi)' : 'var(--text-muted)',
@@ -1463,9 +1617,9 @@ class Component extends DCLogic {
       worldIntents: INTENTS.map((i) => this.intentRow(i)),
 
       branches: [
-        { key: 'run_41', label: 'run_41 · main' },
-        { key: 'run_41b', label: 'run_41b · fork @t411' }
-      ].map((b) => {
+        { key: 'run_41', label: this.runId() + ' · main' },
+        { key: 'run_41b', label: this.runId() + 'b · fork @t411' }
+      ].filter((b) => s.forked || b.key === 'run_41').map((b) => {
         const on = s.branch === b.key;
         return {
           ...b,
@@ -1475,8 +1629,11 @@ class Component extends DCLogic {
           onSelect: () => this.setState({ branch: b.key })
         };
       }),
-      scrubReadout: 't' + s.tick + ' · ' + this.phaseName(),
-      forkHere: () => this.setState({ view: 'diff', branch: 'run_41b' }),
+      scrubReadout: s.pendingRun ? 'not started' : 't' + s.tick + ' · ' + this.phaseName(),
+      forkBlocked: s.pendingRun,
+      forkTitle: s.pendingRun ? 'Nothing to fork — run_' + s.runSeq + ' has no recorded ticks' : 'Fork the run at the selected tick',
+      forkFg: s.pendingRun ? 'var(--text-inactive)' : 'var(--text-body)',
+      forkHere: () => s.pendingRun ? null : this.setState({ view: 'diff', branch: 'run_41b', forked: true }),
       scrubTo: () => {},
       ...this.rosterVals(),
       ...this.inspectorVals(),

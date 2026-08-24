@@ -27,3 +27,5 @@ a:hover { color: var(--text-primary); border-bottom-color: var(--text-primary); 
 
 .pn-ghost { color: var(--text-inactive); }
 .pn-ghost:hover, .pn-ghost:focus-visible { color: var(--text-body); background: var(--surface-raised); }
+.pn-outline { background: transparent; color: var(--text-body); }
+.pn-outline:hover, .pn-outline:focus-visible { background: var(--surface-hover); color: var(--text-primary); }

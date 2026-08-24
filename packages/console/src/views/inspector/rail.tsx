@@ -3,6 +3,7 @@ import { useMemo } from 'react';
 import { computeProjections } from '../../data/projections';
 import { useStore } from '../../data/store';
 import { PossessLever, WhisperLever } from '../levers/composer';
+import { AgentPortrait } from './portrait';
 
 /* Right rail (300px), per design-notes §2.3: portrait placeholder, at-a-glance key/values, and
    the two inspector-panel levers. These reuse the exact `WhisperLever`/`PossessLever`
@@ -60,26 +61,33 @@ export function InspectorRail({ agent }: Props) {
         overflow: 'auto',
       }}
     >
-      <div style={{ padding: 'var(--panel-pad)' }}>
+      <div
+        style={{
+          height: 34,
+          flex: '0 0 auto',
+          display: 'flex',
+          alignItems: 'center',
+          padding: '0 var(--panel-pad)',
+          borderBottom: 'var(--line-1) solid var(--border-hair)',
+        }}
+      >
         <span className="pn-label">portrait</span>
-        <div
-          style={{
-            marginTop: 'var(--s-2)',
-            height: 150,
-            border: 'var(--line-1) solid var(--border-hair)',
-            borderRadius: 'var(--r-2)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            color: 'var(--text-muted)',
-            fontSize: 'var(--size-data-s)',
-          }}
-        >
-          no portrait asset
-        </div>
+      </div>
+      <div
+        style={{
+          margin: 'var(--panel-pad)',
+          flex: '1 0 auto',
+          /* Portrait plates are photographs of standing figures and busts: a 2:3 plate holds
+             one without cropping the head or the feet off, and tracks the rail's width. */
+          aspectRatio: '2 / 3',
+          minHeight: 240,
+          display: 'flex',
+        }}
+      >
+        <AgentPortrait agentId={agent.id} name={agent.name} />
       </div>
 
-      <div style={{ padding: '0 var(--panel-pad) var(--panel-pad)' }}>
+      <div style={{ padding: '0 var(--panel-pad) var(--panel-pad)', flex: '0 0 auto' }}>
         <span className="pn-label">at a glance</span>
         <div style={{ marginTop: 'var(--s-2)' }}>
           {kv('location', agent.location)}
@@ -91,6 +99,7 @@ export function InspectorRail({ agent }: Props) {
       <div
         style={{
           padding: '0 var(--panel-pad) var(--panel-pad)',
+          flex: '0 0 auto',
           display: 'flex',
           flexDirection: 'column',
           gap: 'var(--s-3)',
