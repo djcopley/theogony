@@ -10,6 +10,14 @@ const ATTENTION_WEIGHT = 0.05;
 /** Population grows this fraction per tick, before the location's `fertility` multiplier. */
 const BASE_GROWTH_RATE = 0.01;
 
+/** Important 8: `mortal.worship` is only emitted when the drifted shares differ from the prior
+ * shares by more than this — under `normalize`, a location whose attention is already at steady
+ * state reproduces the same shares every tick, and re-emitting an unchanged share map every tick
+ * forever (a) bloats the log for no informational gain and (b) defeats the console's equilibrium
+ * detector, which counts `mortal.worship` as "something is being contested" (`store.ts`'s
+ * `CONTESTED_EVENT_TYPES`) regardless of whether the payload actually changed anything. */
+const WORSHIP_EPSILON = 1e-9;
+
 /** Worship converts to power at this rate: `floor(share * population / WORSHIP_TO_POWER_DIVISOR)`. */
 const WORSHIP_TO_POWER_DIVISOR = 500;
 
@@ -100,6 +108,19 @@ function driftWorship(
   return normalize(raw);
 }
 
+/** True when every share in `a` and `b` (union of both maps' keys) matches within
+ * `WORSHIP_EPSILON` — a key present in one map and absent (i.e. 0) in the other counts as that
+ * key's share having changed. */
+function sharesUnchanged(a: Record<AgentId, number>, b: Record<AgentId, number>): boolean {
+  const keys = new Set([...Object.keys(a), ...Object.keys(b)]);
+  for (const k of keys) {
+    if (Math.abs((a[k] ?? 0) - (b[k] ?? 0)) > WORSHIP_EPSILON) {
+      return false;
+    }
+  }
+  return true;
+}
+
 /** `properties.fertility`, defaulting to 1 (neutral) when absent or non-numeric. */
 function fertilityOf(properties: Record<string, number | boolean | string>): number {
   const f = properties.fertility;
@@ -118,11 +139,12 @@ function fertilityOf(properties: Record<string, number | boolean | string>): num
  *
  * Per location, in order:
  *  1. Worship drift: `share' = normalize(share*0.95 + attention*0.05)`, attention split among
- *     gods acting visibly there this tick (see `attentionWeights`). Emits `mortal.worship`
- *     (the full post-drift share map) whenever the result is non-empty — every tick, once any
- *     god has ever been worshiped there, not only on a numeric change (steady-state drift under
- *     `normalize` reproduces the same shares, but re-emitting keeps this event synchronized with
- *     the `power.changed` income it funds, computed from this same drifted share below).
+ *     gods acting visibly there this tick (see `attentionWeights`). Emits `mortal.worship` (the
+ *     full post-drift share map) whenever the result is non-empty AND differs from the prior
+ *     share by more than `WORSHIP_EPSILON` (Important 8) — a location at steady state (no new
+ *     attention shifting the mix) emits nothing here even though it still funds `power.changed`
+ *     income every tick from the (unchanged) drifted share below; only the worship EVENT is
+ *     suppressed when it would be a no-op.
  *  2. Population growth: `delta = round(population * 0.01 * fertility)`. Emits
  *     `mortal.population` when `delta !== 0`.
  *  3. Worship -> power: each god with a positive drifted share gains
@@ -146,7 +168,7 @@ export function stepMortals(
 
     const weights = attentionWeights(state, tickEvents, locationId);
     const driftedShare = driftWorship(loc.worship, weights);
-    if (Object.keys(driftedShare).length > 0) {
+    if (Object.keys(driftedShare).length > 0 && !sharesUnchanged(loc.worship, driftedShare)) {
       events.push({
         type: 'mortal.worship',
         actor: null,

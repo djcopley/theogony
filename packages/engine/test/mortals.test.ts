@@ -77,17 +77,25 @@ describe('stepMortals', () => {
     });
     const presence = [ev({ type: 'agent.selected', payload: { agents: ['zeus'] } })];
 
-    for (let i = 0; i < 10; i++) {
+    // With a single acting god, `normalize` puts the drifted share at exactly 1 from the very
+    // first tick (dividing a single positive weight by itself is always 1, regardless of the
+    // raw pre-normalize value) — so this hits steady state immediately, and (Important 8) every
+    // tick after the first is a genuine no-op: `mortal.worship` is emitted once, then withheld.
+    const firstTick = stepMortals(state, presence, rng.fork('tick-0'));
+    const firstWorshipEvent = firstTick.find((e) => e.type === 'mortal.worship');
+    expect(firstWorshipEvent).toBeDefined();
+    const firstWorship = (firstWorshipEvent?.payload as { worship: Record<string, number> })
+      .worship;
+    const thebes = state.locations.thebes;
+    if (!thebes) throw new Error('missing thebes');
+    state = {
+      ...state,
+      locations: { ...state.locations, thebes: { ...thebes, worship: firstWorship } },
+    };
+
+    for (let i = 1; i < 10; i++) {
       const events = stepMortals(state, presence, rng.fork(`tick-${i}`));
-      const worshipEvent = events.find((e) => e.type === 'mortal.worship');
-      expect(worshipEvent).toBeDefined();
-      const worship = (worshipEvent?.payload as { worship: Record<string, number> }).worship;
-      const loc = state.locations.thebes;
-      if (!loc) throw new Error('missing thebes');
-      state = {
-        ...state,
-        locations: { ...state.locations, thebes: { ...loc, worship } },
-      };
+      expect(events.some((e) => e.type === 'mortal.worship')).toBe(false);
     }
 
     const finalShare = state.locations.thebes?.worship.zeus ?? 0;
@@ -97,6 +105,32 @@ describe('stepMortals', () => {
       0,
     );
     expect(shareSum).toBeCloseTo(1, 10);
+  });
+
+  it('Important 8: does not re-emit mortal.worship when the drifted share is unchanged from ' +
+    'the prior share (steady state), but still emits when it genuinely differs', () => {
+    const steadyState = world({
+      agents: { zeus: agent({ id: 'zeus', location: 'thebes' }) },
+      locations: {
+        thebes: location({ id: 'thebes', population: 1000, worship: { zeus: 1 } }),
+      },
+    });
+    const presence = [ev({ type: 'agent.selected', payload: { agents: ['zeus'] } })];
+    const noOpEvents = stepMortals(steadyState, presence, rng.fork('steady'));
+    expect(noOpEvents.some((e) => e.type === 'mortal.worship')).toBe(false);
+
+    // A second god now enters the picture: the drifted share genuinely moves off {zeus: 1}.
+    const contested = world({
+      agents: {
+        zeus: agent({ id: 'zeus', location: 'thebes' }),
+        hera: agent({ id: 'hera', location: 'thebes' }),
+      },
+      locations: {
+        thebes: location({ id: 'thebes', population: 1000, worship: { zeus: 1 } }),
+      },
+    });
+    const contestedEvents = stepMortals(contested, presence, rng.fork('contested'));
+    expect(contestedEvents.some((e) => e.type === 'mortal.worship')).toBe(true);
   });
 
   it("a blessing doubles the blessing god's attention weight against a second, merely-present god", () => {

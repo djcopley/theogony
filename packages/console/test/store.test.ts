@@ -194,6 +194,25 @@ describe('equilibrium detection', () => {
       expect(useStore.getState().equilibrium).toBe(false);
     }
   });
+
+  it('Important 8: a populated-but-static scenario reaches equilibrium — mortal.worship at ' +
+    'tick 0 (initial drift) does not keep re-firing every tick forever, so 40 subsequent ' +
+    'quiet ticks are enough', () => {
+    const events: SimEvent[] = [
+      // Tick 0: the engine's fixed post-fix behavior — worship drifts once (a real change from
+      // the scenario's empty initial share) and is emitted...
+      makeEvent({ tick: 0, seq: 0, type: 'mortal.worship' }),
+    ];
+    // ...but every tick after that, the location is at steady state (no new attention shifting
+    // the mix), so the engine withholds the no-op event entirely (Important 8's fix) — the log
+    // carries nothing contested for 40 ticks straight, same as any other quiet run.
+    for (let t = 1; t <= 40; t++) {
+      events.push(makeEvent({ tick: t, seq: 0, type: 'action.declared' }));
+    }
+    useStore.getState().applyEvents(events);
+    expect(useStore.getState().liveTick).toBe(40);
+    expect(useStore.getState().equilibrium).toBe(true);
+  });
 });
 
 describe('setBranchEvents', () => {
