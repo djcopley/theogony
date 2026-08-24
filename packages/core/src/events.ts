@@ -227,3 +227,20 @@ export type TriggerFiredPayload = z.infer<typeof TriggerFiredPayloadSchema>;
 /** Task 13: marker event only — the expiring trigger's id is carried on `SimEvent.target`. */
 export const TriggerExpiredPayloadSchema = z.object({}).strict();
 export type TriggerExpiredPayload = z.infer<typeof TriggerExpiredPayloadSchema>;
+
+/**
+ * Task 12 (Spec §A8), Critical 2 fix: the `adjust` intervention lever's event
+ * (`engine/interventions.ts#adjustEvents`) — whichever of `revokeTool`/`grantTool`/`modelTier`
+ * were given for `agent`. Zod-parsed defensively in `foldWorld`'s `agent.adjusted` case (like
+ * `tool.forged` above) since this payload can come from an operator-constructed request body,
+ * not just the engine's own event builder.
+ */
+export const AgentAdjustedPayloadSchema = z
+  .object({
+    agent: z.string(),
+    revokeTool: z.string().optional(),
+    grantTool: z.string().optional(),
+    modelTier: z.string().optional(),
+  })
+  .strict();
+export type AgentAdjustedPayload = z.infer<typeof AgentAdjustedPayloadSchema>;

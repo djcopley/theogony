@@ -399,6 +399,42 @@ describe('createAssembler', () => {
     }
   });
 
+  it('Critical 2 fix: an agent.adjusted revokeTool/grantTool changes next-tick toolDefs, and ' +
+    'modelTier changes the next-tick model id', () => {
+    const tools = loadTools();
+    const assembler = createAssembler({
+      scenario,
+      tools,
+      repo,
+      runId: scenario.id,
+      branch: () => BRANCH,
+    });
+
+    // Before any adjustment: zeus's toolDefs are the full static grant, model is the persona's
+    // static tier ('default' in triad.json).
+    const before = assembler.toRequest(assembler.assemble('zeus', 0), 'zeus');
+    expect(before.toolDefs.map((t) => t.name).sort()).toContain('smite');
+    expect(before.model).toBe('default');
+
+    repo.appendEvents([
+      ev(scenario.id, {
+        type: 'agent.adjusted',
+        tick: 0,
+        seq: 10,
+        target: 'zeus',
+        payload: { agent: 'zeus', revokeTool: 'smite', grantTool: 'travel', modelTier: 'best' },
+        visibility: { kind: 'public' },
+        intervention: true,
+      }),
+    ]);
+
+    const after = assembler.toRequest(assembler.assemble('zeus', 1), 'zeus');
+    const afterIds = after.toolDefs.map((t) => t.name).sort();
+    expect(afterIds).not.toContain('smite');
+    expect(afterIds).toContain('travel'); // already granted, grantTool is a harmless no-op re-add
+    expect(after.model).toBe('best');
+  });
+
   it('renders a custom trust dep instead of the scenario default when provided', () => {
     const tools = loadTools();
     const assembler = createAssembler({

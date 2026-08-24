@@ -162,7 +162,10 @@ export function createAssembler(deps: CreateAssemblerDeps): Assembler {
   // comes from the log up to `tick`), and `toRequest` has no `tick` of its own to re-derive it
   // from — capturing the live objects here is what lets `toRequest` build the SAME toolDefs
   // `assemble()` saw, forged tools included, without re-querying the repo.
-  const contextMeta = new WeakMap<AssembledContext, { agent: AgentId; grantedTools: Tool[] }>();
+  const contextMeta = new WeakMap<
+    AssembledContext,
+    { agent: AgentId; grantedTools: Tool[]; modelTier: string }
+  >();
 
   function assemble(agent: AgentId, tick: number): AssembledContext {
     const allEvents = repo.readBranch(runId, branch(), tick);
@@ -212,8 +215,15 @@ export function createAssembler(deps: CreateAssemblerDeps): Assembler {
       volatile = buildVolatile(history, thisTickEvents, agent, inbox, power, grantedTools, tick);
     }
 
+    // Critical 2 fix: the `adjust` lever's `modelTier` (folded into `agentState.modelTier` by
+    // `foldWorld`'s new `agent.adjusted` case) takes effect from the NEXT think call, same as a
+    // `revokeTool`/`grantTool` already did via `agentState.tools` above — falls back to the
+    // persona's static tier when the agent is unknown to this tick's projected world (shouldn't
+    // happen for a real agent id, but avoids ever handing the provider an empty model string).
+    const modelTier = agentState?.modelTier ?? personaByAgent.get(agent)?.modelTier ?? 'default';
+
     const ctx: AssembledContext = { system: computeSystem(agent), derived, volatile };
-    contextMeta.set(ctx, { agent, grantedTools });
+    contextMeta.set(ctx, { agent, grantedTools, modelTier });
     return ctx;
   }
 
@@ -232,7 +242,6 @@ export function createAssembler(deps: CreateAssemblerDeps): Assembler {
       );
     }
 
-    const persona = personaByAgent.get(agent);
     const toolDefs = meta.grantedTools.map((t) => ({
       name: t.id,
       description: t.description,
@@ -241,7 +250,9 @@ export function createAssembler(deps: CreateAssemblerDeps): Assembler {
     return {
       system: ctx.system,
       messages: [{ role: 'user', content: `${ctx.derived}\n\n${ctx.volatile}` }],
-      model: persona?.modelTier ?? 'default',
+      // Critical 2 fix: the folded-at-assemble-time tier (accounts for an `adjust` intervention),
+      // not the persona's static one — see the doc comment where `meta.modelTier` is computed.
+      model: meta.modelTier,
       maxTokens: 1024,
       toolDefs,
     };
@@ -304,10 +315,14 @@ export function createReflectRequestBuilder(
       metaLine(reflectAgentTag(agent), tick),
     ].join('\n\n');
 
+    // Critical 2 fix: same folded-tier read as the main think request (`toRequest` above) —
+    // the reflection call must not use a stale/revoked-adjustment tier either.
+    const world = worldAt(tick);
+    const modelTier = world.agents[agent]?.modelTier ?? persona?.modelTier ?? 'default';
     return {
       system,
       messages: [{ role: 'user', content: body }],
-      model: persona?.modelTier ?? 'default',
+      model: modelTier,
       maxTokens: 256,
       // Text-only reflection: no tool-calling capability, and an empty toolDefs means the stub
       // provider's 'random' fallback never draws from rng for this call (determinism).

@@ -1,5 +1,6 @@
 import type { Scenario } from '../config.js';
 import {
+  AgentAdjustedPayloadSchema,
   ToolForgedPayloadSchema,
   TriggerExpiredPayloadSchema,
   TriggerFiredPayloadSchema,
@@ -146,6 +147,42 @@ export function foldWorld(state: WorldState, ev: SimEvent): WorldState {
         const population = Math.max(0, loc.population + payload.delta);
         next.locations = { ...next.locations, [payload.location]: { ...loc, population } };
       }
+      return next;
+    }
+
+    // Critical 2 fix: the `adjust` intervention lever (Task 12, Spec §A8) previously had no fold
+    // case at all — `agent.adjusted` was emitted but never applied, so `revokeTool`/`grantTool`/
+    // `modelTier` were pure simulation no-ops. Applies whichever fields the payload carries:
+    // `revokeTool`/`grantTool` splice `agent.tools` (kept sorted, matching every other tools
+    // mutation in this fold — `tool.forged` above, `initialWorldState`), `modelTier` overwrites
+    // `agent.modelTier` outright. Zod-parsed defensively (same reasoning as `tool.forged`): an
+    // operator-constructed intervention body isn't as trustworthy as the engine's own internally
+    // generated events.
+    case 'agent.adjusted': {
+      const parsed = AgentAdjustedPayloadSchema.safeParse(ev.payload);
+      if (!parsed.success) {
+        return next;
+      }
+      const { agent: agentId, revokeTool, grantTool, modelTier } = parsed.data;
+      const agent = next.agents[agentId];
+      if (!agent) {
+        return next;
+      }
+      let tools = agent.tools;
+      if (revokeTool !== undefined) {
+        tools = tools.filter((t) => t !== revokeTool);
+      }
+      if (grantTool !== undefined && !tools.includes(grantTool)) {
+        tools = [...tools, grantTool].sort();
+      }
+      next.agents = {
+        ...next.agents,
+        [agentId]: {
+          ...agent,
+          tools,
+          ...(modelTier !== undefined ? { modelTier } : {}),
+        },
+      };
       return next;
     }
 

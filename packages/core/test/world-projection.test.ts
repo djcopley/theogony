@@ -229,6 +229,63 @@ describe('projectWorld', () => {
     expect(after.tick).toBe(1);
   });
 
+  it('agent.adjusted: revokeTool removes the tool, grantTool adds it, modelTier overwrites the tier', () => {
+    const s = scenario();
+    const before = projectWorld(s, []);
+    expect(before.agents.zeus?.tools).toEqual(['smite', 'speak']);
+    expect(before.agents.zeus?.modelTier).toBe('stub');
+
+    const revoke = baseEvent({
+      tick: 1,
+      seq: 0,
+      type: 'agent.adjusted',
+      target: 'zeus',
+      visibility: { kind: 'public' },
+      payload: { agent: 'zeus', revokeTool: 'smite' },
+    });
+    const afterRevoke = foldWorld(before, revoke);
+    expect(afterRevoke.agents.zeus?.tools).toEqual(['speak']);
+
+    const grant = baseEvent({
+      tick: 2,
+      seq: 0,
+      type: 'agent.adjusted',
+      target: 'zeus',
+      visibility: { kind: 'public' },
+      payload: { agent: 'zeus', grantTool: 'travel' },
+    });
+    const afterGrant = foldWorld(afterRevoke, grant);
+    expect(afterGrant.agents.zeus?.tools).toEqual(['speak', 'travel']);
+
+    const tier = baseEvent({
+      tick: 3,
+      seq: 0,
+      type: 'agent.adjusted',
+      target: 'zeus',
+      visibility: { kind: 'public' },
+      payload: { agent: 'zeus', modelTier: 'best' },
+    });
+    const afterTier = foldWorld(afterGrant, tier);
+    expect(afterTier.agents.zeus?.modelTier).toBe('best');
+    // tools untouched by a tier-only adjustment
+    expect(afterTier.agents.zeus?.tools).toEqual(['speak', 'travel']);
+  });
+
+  it('agent.adjusted: a malformed payload is skipped (state unchanged), not thrown', () => {
+    const s = scenario();
+    const before = projectWorld(s, []);
+    const malformed = baseEvent({
+      tick: 1,
+      seq: 0,
+      type: 'agent.adjusted',
+      payload: { revokeTool: 42 },
+    });
+    expect(() => foldWorld(before, malformed)).not.toThrow();
+    const after = foldWorld(before, malformed);
+    expect(after.agents.zeus).toEqual(before.agents.zeus);
+    expect(after.tick).toBe(1);
+  });
+
   it('does not mutate its input state', () => {
     const s = scenario();
     const initial = projectWorld(s, []);
