@@ -47,6 +47,21 @@ beforeEach(() => {
 });
 
 describe('TopBar phase pills', () => {
+  const PILLS = ['DECLARATION', 'RESOLUTION', 'CONSEQUENCE'] as const;
+
+  function pillStates(): Record<string, 'active' | 'complete' | 'pending'> {
+    const states: Record<string, 'active' | 'complete' | 'pending'> = {};
+    for (const label of PILLS) {
+      const background = screen.getByText(label).style.background;
+      states[label] = background.includes('color-mix')
+        ? 'active'
+        : background === 'transparent'
+          ? 'pending'
+          : 'complete';
+    }
+    return states;
+  }
+
   const cases: [TickPhase, 'DECLARATION' | 'RESOLUTION' | 'CONSEQUENCE'][] = [
     ['assembling', 'DECLARATION'],
     ['thinking', 'DECLARATION'],
@@ -57,18 +72,52 @@ describe('TopBar phase pills', () => {
     ['narrated', 'CONSEQUENCE'],
   ];
 
-  it.each(cases)('lights only the %s -> %s pill', (phase, litLabel) => {
+  it.each(cases)('marks %s active on the %s pill and earlier pills complete', (phase, active) => {
     useStore.setState({ phase });
     render(<TopBar />);
-    for (const label of ['DECLARATION', 'RESOLUTION', 'CONSEQUENCE'] as const) {
-      const pill = screen.getByText(label);
-      if (label === litLabel) {
-        expect(pill.style.background).toContain('color-mix');
-      } else {
-        expect(pill.style.background).toBe('transparent');
-      }
+    const states = pillStates();
+    const activeIdx = PILLS.indexOf(active);
+    for (const [i, label] of PILLS.entries()) {
+      expect(states[label]).toBe(
+        i < activeIdx ? 'complete' : i === activeIdx ? 'active' : 'pending',
+      );
     }
     cleanup();
+  });
+
+  it('shows all three pills complete when reviewing a finished tick', () => {
+    useStore.setState({ phase: 'thinking', tick: 410, liveTick: 418 });
+    render(<TopBar />);
+    expect(pillStates()).toEqual({
+      DECLARATION: 'complete',
+      RESOLUTION: 'complete',
+      CONSEQUENCE: 'complete',
+    });
+  });
+
+  it('describes the selected tick, not the live tick, while reviewing', () => {
+    useStore.setState({
+      phase: 'thinking',
+      tick: 417,
+      liveTick: 418,
+      events: [
+        {
+          runId: 'run_41',
+          branchId: 'run_41-root',
+          tick: 417,
+          seq: 0,
+          type: 'tick.phase',
+          actor: null,
+          target: null,
+          location: null,
+          visibility: { kind: 'public' },
+          payload: { phase: 'resolving' },
+          intervention: false,
+        },
+      ],
+    });
+    render(<TopBar />);
+    expect(pillStates().CONSEQUENCE).toBe('complete');
   });
 });
 

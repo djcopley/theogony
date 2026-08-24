@@ -27,6 +27,30 @@ export interface Intent {
   intervention: boolean;
 }
 
+const DESTINATION_ARG_KEYS = ['to', 'target', 'location', 'destination', 'at'] as const;
+
+interface Destination {
+  toLoc: string | null;
+  targetLabel: string | null;
+}
+
+function resolveDestination(args: Record<string, unknown>, prevWorld: WorldState): Destination {
+  for (const key of DESTINATION_ARG_KEYS) {
+    const value = args[key];
+    if (typeof value !== 'string') {
+      continue;
+    }
+    if (prevWorld.locations[value]) {
+      return { toLoc: value, targetLabel: value };
+    }
+    const agentLocation = prevWorld.agents[value]?.location;
+    if (agentLocation) {
+      return { toLoc: agentLocation, targetLabel: value };
+    }
+  }
+  return { toLoc: null, targetLabel: null };
+}
+
 /** Every `action.declared` intent at `tick`, spatial or not — non-spatial intents still need to
  * appear in the side panel's "declared this tick" list even though they render no arrow. */
 export function deriveIntents(
@@ -44,15 +68,7 @@ export function deriveIntents(
     const args = (payload.args as Record<string, unknown>) ?? {};
     const fromLoc = prevWorld.agents[actor]?.location ?? world.agents[actor]?.location ?? null;
 
-    let toLoc: string | null = null;
-    let targetLabel: string | null = null;
-    if (typeof args.to === 'string' && prevWorld.locations[args.to]) {
-      toLoc = args.to;
-      targetLabel = args.to;
-    } else if (typeof args.target === 'string' && prevWorld.agents[args.target]) {
-      toLoc = prevWorld.agents[args.target]?.location ?? null;
-      targetLabel = args.target;
-    }
+    const { toLoc, targetLabel } = resolveDestination(args, prevWorld);
 
     const resolved = events.find(
       (e) =>
@@ -158,9 +174,12 @@ export function IntentArrows({
         const dashed = intent.outcome === 'pending';
         const color = arrowColor(intent.outcome);
         const fromPos = intent.fromLoc ? positions[intent.fromLoc] : undefined;
-
+        const toPos = intent.toLoc ? positions[intent.toLoc] : undefined;
         // Self/local intent: a small pending ring on the actor's own node.
-        if (!intent.toLoc) {
+        const local =
+          !intent.toLoc || !toPos || (fromPos && fromPos.x === toPos.x && fromPos.y === toPos.y);
+
+        if (local) {
           if (!fromPos) {
             return null;
           }
@@ -181,8 +200,7 @@ export function IntentArrows({
           );
         }
 
-        const toPos = positions[intent.toLoc];
-        if (!fromPos || !toPos || (fromPos.x === toPos.x && fromPos.y === toPos.y)) {
+        if (!fromPos || !toPos) {
           return null;
         }
         const mid = bezierMidpoint(fromPos, toPos);

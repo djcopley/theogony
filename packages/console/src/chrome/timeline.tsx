@@ -1,9 +1,10 @@
+import type { BranchId } from '@theogony/core';
 import { displayPhase } from '@theogony/core';
-import type { BranchId, TickPhase } from '@theogony/core';
 import type { KeyboardEvent } from 'react';
 import { useCallback, useMemo } from 'react';
 import type { BranchInfo } from '../data/api';
 import { api } from '../data/api';
+import { phaseAtTick } from '../data/phase';
 import { useStore } from '../data/store';
 import { HOUSEKEEPING_TYPES } from '../views/verbs';
 
@@ -24,35 +25,6 @@ const DENSITY_THRESHOLD_MID = 3;
  * so the diff view (Task 19, src/views/diff.tsx) renders identical column headers. */
 export function branchLabel(runId: string, info: BranchInfo): string {
   return info.parentBranchId === null ? `${runId} · main` : `${info.name} @t${info.forkTick}`;
-}
-
-/** The `displayPhase` of whichever tick is selected, derived from the most recent `tick.phase`
- * event at or before it (falls back to the live `phase` for the live tick, since a fresh run's
- * first tick may not have emitted its own `tick.phase` event yet by the time this reads it). */
-function phaseAtTick(
-  events: { branchId: BranchId; tick: number; seq: number; type: string; payload: unknown }[],
-  branch: BranchId | null,
-  tick: number,
-  liveTick: number,
-  livePhase: TickPhase | null,
-): TickPhase | null {
-  let latest: { tick: number; seq: number; phase: TickPhase } | null = null;
-  for (const ev of events) {
-    if (ev.branchId !== branch || ev.type !== 'tick.phase' || ev.tick > tick) {
-      continue;
-    }
-    const phase = (ev.payload as { phase?: TickPhase }).phase;
-    if (!phase) {
-      continue;
-    }
-    if (!latest || ev.tick > latest.tick || (ev.tick === latest.tick && ev.seq > latest.seq)) {
-      latest = { tick: ev.tick, seq: ev.seq, phase };
-    }
-  }
-  if (latest) {
-    return latest.phase;
-  }
-  return tick === liveTick ? livePhase : null;
 }
 
 function densityColor(count: number, selected: boolean): string {

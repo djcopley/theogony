@@ -241,6 +241,89 @@ describe('deriveIntents', () => {
     expect(intent?.targetLabel).toBe('hera');
   });
 
+  it('reads a bless intent from args.location', () => {
+    const events = [
+      makeEvent({
+        tick: TICK,
+        seq: 0,
+        type: 'action.declared',
+        actor: 'zeus',
+        payload: { tool: 'bless', args: { location: 'thebes' }, priority: 0 },
+      }),
+    ];
+    const [intent] = deriveIntents(events, TICK, world, prevWorld);
+    expect(intent?.fromLoc).toBe('olympus');
+    expect(intent?.toLoc).toBe('thebes');
+    expect(intent?.targetLabel).toBe('thebes');
+  });
+
+  it('reads a send-message intent from args.to naming an agent, not a location', () => {
+    const events = [
+      makeEvent({
+        tick: TICK,
+        seq: 0,
+        type: 'action.declared',
+        actor: 'zeus',
+        payload: { tool: 'send-message', args: { to: 'hera', body: 'meet me' }, priority: 0 },
+      }),
+    ];
+    const [intent] = deriveIntents(events, TICK, world, prevWorld);
+    expect(intent?.fromLoc).toBe('olympus');
+    expect(intent?.toLoc).toBe('thebes');
+    expect(intent?.targetLabel).toBe('hera');
+  });
+
+  it('reads a swear-oath intent from args.to naming an agent', () => {
+    const events = [
+      makeEvent({
+        tick: TICK,
+        seq: 0,
+        type: 'action.declared',
+        actor: 'zeus',
+        payload: {
+          tool: 'swear-oath',
+          args: { to: 'hera', condition: 'peace', penalty: 5 },
+          priority: 0,
+        },
+      }),
+    ];
+    const [intent] = deriveIntents(events, TICK, world, prevWorld);
+    expect(intent?.toLoc).toBe('thebes');
+    expect(intent?.targetLabel).toBe('hera');
+  });
+
+  it('reads a null-target swear-oath as self/local', () => {
+    const events = [
+      makeEvent({
+        tick: TICK,
+        seq: 0,
+        type: 'action.declared',
+        actor: 'zeus',
+        payload: {
+          tool: 'swear-oath',
+          args: { to: null, condition: 'peace', penalty: 5 },
+          priority: 0,
+        },
+      }),
+    ];
+    const [intent] = deriveIntents(events, TICK, world, prevWorld);
+    expect(intent?.toLoc).toBeNull();
+  });
+
+  it('does not read a destination out of free-text args', () => {
+    const events = [
+      makeEvent({
+        tick: TICK,
+        seq: 0,
+        type: 'action.declared',
+        actor: 'zeus',
+        payload: { tool: 'speak', args: { message: 'thebes' }, priority: 0 },
+      }),
+    ];
+    const [intent] = deriveIntents(events, TICK, world, prevWorld);
+    expect(intent?.toLoc).toBeNull();
+  });
+
   it('reads a self/local intent as toLoc: null', () => {
     const events = [
       makeEvent({
@@ -352,6 +435,17 @@ describe('IntentArrows', () => {
     );
     const ring = screen.getByTestId('intent-ring-ev_420_0');
     expect(ring.hasAttribute('stroke-dasharray')).toBe(false);
+  });
+
+  it('renders a ring, not nothing, when the target resolves to the actor’s own location', () => {
+    render(
+      <IntentArrows
+        intents={[intent({ toLoc: 'olympus', targetLabel: 'hera', outcome: 'ok' })]}
+        positions={positions}
+      />,
+    );
+    expect(screen.queryByTestId('intent-arrow-ev_420_0')).not.toBeInTheDocument();
+    expect(screen.getByTestId('intent-ring-ev_420_0')).toBeInTheDocument();
   });
 
   it('past-tick view hides pending intents entirely, showing only final states', () => {

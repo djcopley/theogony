@@ -1,7 +1,8 @@
-import { displayPhase } from '@theogony/core';
 import type { CSSProperties } from 'react';
 import { useMemo, useState } from 'react';
 import { api } from '../data/api';
+import type { DisplayPhase } from '../data/phase';
+import { tickPhaseProgress } from '../data/phase';
 import { computeProjections } from '../data/projections';
 import { useStore } from '../data/store';
 import { Glyph, SYSTEM_GLYPHS } from '../ds';
@@ -10,7 +11,7 @@ import { Glyph, SYSTEM_GLYPHS } from '../ds';
    spacer, cost cluster. Every cluster separated by a hairline vertical rule. */
 
 const PHASES: {
-  key: 'declaration' | 'resolution' | 'consequence';
+  key: DisplayPhase;
   label: string;
   title: string;
 }[] = [
@@ -79,7 +80,10 @@ export function TopBar() {
   }, [scenario, branch, events, tick]);
 
   const divergenceLit = divergenceCount >= DIVERGENCE_THRESHOLD;
-  const activeDisplayPhase = phase ? displayPhase(phase) : null;
+  const phaseProgress = useMemo(
+    () => tickPhaseProgress(events, branch, tick, liveTick, phase),
+    [events, branch, tick, liveTick, phase],
+  );
 
   const togglePlay = () => {
     if (!runId) {
@@ -247,21 +251,29 @@ export function TopBar() {
         </span>
         <div style={{ display: 'flex', gap: 2 }}>
           {PHASES.map((p) => {
-            const lit = activeDisplayPhase === p.key;
+            const active = phaseProgress.active === p.key;
+            const reached = phaseProgress.reached.has(p.key);
             return (
               <span
                 key={p.key}
                 title={p.title}
+                data-phase-state={active ? 'active' : reached ? 'complete' : 'pending'}
                 style={{
                   padding: '2px 8px',
                   borderRadius: 'var(--r-1)',
                   fontSize: 'var(--size-data-s)',
                   fontWeight: 'var(--w-bold)',
                   letterSpacing: '0.04em',
-                  background: lit
+                  background: active
                     ? 'color-mix(in oklab, var(--f-olympus) 30%, transparent)'
-                    : 'transparent',
-                  color: lit ? 'var(--text-primary)' : 'var(--text-inactive)',
+                    : reached
+                      ? 'var(--surface-selected)'
+                      : 'transparent',
+                  color: active
+                    ? 'var(--text-primary)'
+                    : reached
+                      ? 'var(--text-body)'
+                      : 'var(--text-inactive)',
                 }}
               >
                 {p.label}
