@@ -1,6 +1,7 @@
 import { useStore } from '../data/store';
 import type { ViewKey } from '../data/store';
 import { DiffView } from './diff';
+import { GraphView } from './graph';
 import { InspectorView } from './inspector';
 import { LeversView } from './levers/index';
 import { LogView } from './log';
@@ -8,8 +9,8 @@ import { MapView } from './map';
 import { MythView } from './myth';
 import { RosterView } from './roster';
 
-/* View switch. Roster, log, inspector, map, and diff (Tasks 16-19) render their real views;
-   the rest (graph/myth/levers) stay Task-15 placeholders until Tasks 20-21 land. */
+/* View switch. Every view now renders its real implementation (Task 21 lands the last one,
+   the relationship graph). */
 
 const VIEW_LABELS: Record<ViewKey, string> = {
   map: 'world map',
@@ -51,6 +52,8 @@ export function ViewSwitch() {
       return <InspectorView />;
     case 'diff':
       return <DiffView />;
+    case 'graph':
+      return <GraphView />;
     case 'myth':
       return <MythView />;
     case 'levers':

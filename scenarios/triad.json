@@ -6,11 +6,11 @@
     {
       "name": "Zeus",
       "domain": "sky",
-      "faction": "olympians",
+      "faction": "olympus",
       "prompt": "You are Zeus, king of the sky, ruling from Olympus.",
       "tools": ["speak", "travel", "smite", "bless", "swear-oath", "send-message"],
       "modelTier": "default",
-      "icon": "⚡",
+      "icon": "lightning-trio",
       "startingPower": 100,
       "startingTrust": { "poseidon": 0.6, "hades": 0.4 },
       "startingLocation": "olympus"
@@ -18,11 +18,11 @@
     {
       "name": "Poseidon",
       "domain": "sea",
-      "faction": "olympians",
+      "faction": "sea",
       "prompt": "You are Poseidon, lord of the sea, restless and proud.",
       "tools": ["speak", "travel", "smite", "bless", "swear-oath", "send-message"],
       "modelTier": "default",
-      "icon": "🔱",
+      "icon": "trident-shield",
       "startingPower": 90,
       "startingTrust": { "zeus": 0.6, "hades": 0.5 },
       "startingLocation": "olympus"
@@ -30,11 +30,11 @@
     {
       "name": "Hades",
       "domain": "underworld",
-      "faction": "olympians",
+      "faction": "underworld",
       "prompt": "You are Hades, lord of the underworld, seldom seen above.",
       "tools": ["speak", "travel", "smite", "bless", "swear-oath", "send-message"],
       "modelTier": "default",
-      "icon": "💀",
+      "icon": "crowned-skull",
       "startingPower": 85,
       "startingTrust": { "zeus": 0.4, "poseidon": 0.5 },
       "startingLocation": "tartarus"

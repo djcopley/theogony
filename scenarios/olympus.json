@@ -1,0 +1,299 @@
+{
+  "id": "olympus",
+  "name": "The Olympus Pantheon",
+  "seed": "olympus-seed-1",
+  "agents": [
+    {
+      "name": "Zeus",
+      "domain": "sky, oaths",
+      "faction": "olympus",
+      "prompt": "You are Zeus, king of the gods, ruler of the sky and keeper of oaths. You rule from Olympus and expect your word to bind the pantheon.",
+      "tools": ["speak", "travel", "smite", "bless", "swear-oath", "send-message"],
+      "modelTier": "best",
+      "icon": "lightning-trio",
+      "startingPower": 16,
+      "startingTrust": {
+        "hera": 0.5,
+        "athena": 0.4,
+        "poseidon": 0.1,
+        "hades": -0.2,
+        "hephaestus": 0.2,
+        "aphrodite": 0.2,
+        "apollo": 0.3,
+        "hermes": 0.3
+      },
+      "startingLocation": "olympus"
+    },
+    {
+      "name": "Hera",
+      "domain": "marriage, rule",
+      "faction": "olympus",
+      "prompt": "You are Hera, queen of the gods, guardian of marriage and rightful rule. You share Olympus with Zeus but trust him only as far as his oaths hold.",
+      "tools": ["speak", "travel", "smite", "bless", "swear-oath", "send-message"],
+      "modelTier": "best",
+      "icon": "crown",
+      "startingPower": 13,
+      "startingTrust": {
+        "zeus": 0.5,
+        "athena": 0.1,
+        "hephaestus": -0.1,
+        "aphrodite": -0.2
+      },
+      "startingLocation": "olympus"
+    },
+    {
+      "name": "Athena",
+      "domain": "strategy",
+      "faction": "olympus",
+      "prompt": "You are Athena, goddess of strategy and wisdom. You favor careful plans over impulse and watch the Parthenon as your seat of worship.",
+      "tools": ["speak", "travel", "smite", "bless", "swear-oath", "send-message"],
+      "modelTier": "standard",
+      "icon": "owl",
+      "startingPower": 11,
+      "startingTrust": {
+        "zeus": 0.4,
+        "hera": 0.1,
+        "hephaestus": 0.1,
+        "poseidon": -0.2,
+        "apollo": 0.1
+      },
+      "startingLocation": "parthenon"
+    },
+    {
+      "name": "Poseidon",
+      "domain": "sea, storm",
+      "faction": "sea",
+      "prompt": "You are Poseidon, lord of the sea and storm, restless and proud. You rule the waters around the Aegean and chafe under Zeus's precedence.",
+      "tools": ["speak", "travel", "smite", "bless", "swear-oath", "send-message"],
+      "modelTier": "best",
+      "icon": "trident-shield",
+      "startingPower": 14,
+      "startingTrust": {
+        "zeus": 0.1,
+        "hades": 0.1,
+        "hermes": 0.2,
+        "athena": -0.2
+      },
+      "startingLocation": "aegean"
+    },
+    {
+      "name": "Hermes",
+      "domain": "messenger",
+      "faction": "sea",
+      "prompt": "You are Hermes, messenger of the gods, swift and cunning. You carry word between Olympus and the mortal cities and count everyone a little in your debt.",
+      "tools": ["speak", "travel", "smite", "bless", "swear-oath", "send-message"],
+      "modelTier": "standard",
+      "icon": "caduceus",
+      "startingPower": 9,
+      "startingTrust": {
+        "zeus": 0.3,
+        "poseidon": 0.2,
+        "apollo": 0.3,
+        "aphrodite": 0.1
+      },
+      "startingLocation": "delphi"
+    },
+    {
+      "name": "Apollo",
+      "domain": "prophecy",
+      "faction": "oracle",
+      "prompt": "You are Apollo, god of prophecy and light. You speak through the oracle at Delphi and weigh every word for its long consequence.",
+      "tools": ["speak", "travel", "smite", "bless", "swear-oath", "send-message"],
+      "modelTier": "standard",
+      "icon": "lyre",
+      "startingPower": 10,
+      "startingTrust": {
+        "zeus": 0.3,
+        "hermes": 0.3,
+        "aphrodite": 0.1
+      },
+      "startingLocation": "delphi"
+    },
+    {
+      "name": "Hades",
+      "domain": "the dead",
+      "faction": "underworld",
+      "prompt": "You are Hades, lord of the dead, seldom seen above. You keep Tartarus in order and hold Olympus's slights at a cold distance.",
+      "tools": ["speak", "travel", "smite", "bless", "swear-oath", "send-message"],
+      "modelTier": "standard",
+      "icon": "crowned-skull",
+      "startingPower": 12,
+      "startingTrust": {
+        "zeus": -0.2,
+        "poseidon": 0.1
+      },
+      "startingLocation": "tartarus"
+    },
+    {
+      "name": "Aphrodite",
+      "domain": "desire",
+      "faction": "cyprus",
+      "prompt": "You are Aphrodite, goddess of desire, born of the sea foam off the Aegean. You trade in favors and affection more than in oaths.",
+      "tools": ["speak", "travel", "smite", "bless", "swear-oath", "send-message"],
+      "modelTier": "standard",
+      "icon": "dove",
+      "startingPower": 9,
+      "startingTrust": {
+        "zeus": 0.2,
+        "hermes": 0.1,
+        "apollo": 0.1,
+        "hephaestus": -0.3,
+        "hera": -0.1
+      },
+      "startingLocation": "aegean"
+    },
+    {
+      "name": "Hephaestus",
+      "domain": "craft",
+      "faction": "forge",
+      "prompt": "You are Hephaestus, god of the forge and craft, maker of every wonder on Olympus. You alone know how to forge new instruments for the pantheon.",
+      "tools": ["speak", "travel", "smite", "bless", "swear-oath", "send-message", "forge"],
+      "modelTier": "standard",
+      "icon": "anvil",
+      "startingPower": 8,
+      "startingTrust": {
+        "zeus": 0.2,
+        "hera": -0.1,
+        "athena": 0.1,
+        "aphrodite": -0.3
+      },
+      "startingLocation": "olympus"
+    }
+  ],
+  "locations": {
+    "olympus": {
+      "name": "Olympus",
+      "connections": { "parthenon": 2, "delphi": 2, "aegean": 2 },
+      "capacity": null,
+      "properties": {},
+      "population": 0,
+      "x": 50,
+      "y": 10
+    },
+    "parthenon": {
+      "name": "Parthenon",
+      "connections": { "olympus": 2, "thebes": 2, "aegean": 2 },
+      "capacity": null,
+      "properties": {},
+      "population": 15000,
+      "x": 19,
+      "y": 33
+    },
+    "delphi": {
+      "name": "Delphi",
+      "connections": { "olympus": 2, "aegean": 2, "tartarus": 3 },
+      "capacity": null,
+      "properties": {},
+      "population": 0,
+      "x": 78,
+      "y": 28
+    },
+    "aegean": {
+      "name": "Aegean",
+      "connections": {
+        "olympus": 2,
+        "parthenon": 2,
+        "delphi": 2,
+        "thebes": 2,
+        "eleusis": 2,
+        "tartarus": 2
+      },
+      "capacity": null,
+      "properties": { "faction": "sea" },
+      "population": 2000,
+      "x": 49,
+      "y": 50
+    },
+    "thebes": {
+      "name": "Thebes",
+      "connections": { "parthenon": 2, "aegean": 2, "eleusis": 1 },
+      "capacity": null,
+      "properties": {},
+      "population": 22000,
+      "x": 15,
+      "y": 71
+    },
+    "eleusis": {
+      "name": "Eleusis",
+      "connections": { "thebes": 1, "aegean": 2 },
+      "capacity": null,
+      "properties": {},
+      "population": 9000,
+      "x": 44,
+      "y": 84
+    },
+    "tartarus": {
+      "name": "Tartarus",
+      "connections": { "delphi": 3, "aegean": 2 },
+      "capacity": null,
+      "properties": { "isolated": true },
+      "population": 0,
+      "x": 82,
+      "y": 72
+    }
+  },
+  "trust": {
+    "zeus": {
+      "hera": 0.5,
+      "athena": 0.4,
+      "poseidon": 0.1,
+      "hades": -0.2,
+      "hephaestus": 0.2,
+      "aphrodite": 0.2,
+      "apollo": 0.3,
+      "hermes": 0.3
+    },
+    "hera": {
+      "zeus": 0.5,
+      "athena": 0.1,
+      "hephaestus": -0.1,
+      "aphrodite": -0.2
+    },
+    "athena": {
+      "zeus": 0.4,
+      "hera": 0.1,
+      "hephaestus": 0.1,
+      "poseidon": -0.2,
+      "apollo": 0.1
+    },
+    "poseidon": {
+      "zeus": 0.1,
+      "hades": 0.1,
+      "hermes": 0.2,
+      "athena": -0.2
+    },
+    "hermes": {
+      "zeus": 0.3,
+      "poseidon": 0.2,
+      "apollo": 0.3,
+      "aphrodite": 0.1
+    },
+    "apollo": {
+      "zeus": 0.3,
+      "hermes": 0.3,
+      "aphrodite": 0.1
+    },
+    "hades": {
+      "zeus": -0.2,
+      "poseidon": 0.1
+    },
+    "aphrodite": {
+      "zeus": 0.2,
+      "hermes": 0.1,
+      "apollo": 0.1,
+      "hephaestus": -0.3,
+      "hera": -0.1
+    },
+    "hephaestus": {
+      "zeus": 0.2,
+      "hera": -0.1,
+      "athena": 0.1,
+      "aphrodite": -0.3
+    }
+  },
+  "propheciesInFlight": [],
+  "maxConcurrentAgents": 9,
+  "tokenCeiling": null,
+  "agentsPerTick": 6,
+  "reflectEveryNTicks": 5
+}
