@@ -63,6 +63,7 @@ const CreateRunBody = z.object({
   tokenCeiling: z.number().nullable().optional(),
 });
 
+const PatchRunBody = z.object({ tokenCeiling: z.number().nullable() });
 const PlayBody = z.object({ delayMs: z.number().min(0) });
 const ForkBody = z.object({ atTick: z.number().int().min(0), name: z.string().min(1) });
 const BranchBody = z.object({ branch: z.string().min(1) });
@@ -89,6 +90,16 @@ export function createHttpApp(opts: HttpOptions): express.Express {
         body.tokenCeiling ?? undefined,
       );
       res.status(201).json({ runId: entry.engine.runId, branch: entry.engine.currentBranch() });
+    }),
+  );
+
+  app.patch(
+    '/api/runs/:id',
+    h((req, res) => {
+      const entry = requireRun(runManager, req.params.id as string);
+      const body = PatchRunBody.parse(req.body);
+      runManager.setTokenCeiling(entry.engine.runId as RunId, body.tokenCeiling);
+      res.json(statusPayload(entry));
     }),
   );
 

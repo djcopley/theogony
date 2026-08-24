@@ -1,3 +1,4 @@
+import { api } from '../data/api';
 import { useStore } from '../data/store';
 import { AgentBadge, Glyph, SYSTEM_GLYPHS } from '../ds';
 
@@ -40,11 +41,23 @@ function bannerStyle(bg: string, fg: string, line: string) {
 }
 
 export function Banner() {
+  const runId = useStore((s) => s.runId);
   const runStatus = useStore((s) => s.runStatus);
   const stalledCause = useStore((s) => s.stalledCause);
   const agents = useStore((s) => s.agents);
   const equilibrium = useStore((s) => s.equilibrium);
   const setSelection = useStore((s) => s.setSelection);
+  const scenario = useStore((s) => s.scenario);
+  const tokens = useStore((s) => s.tokens);
+
+  const raiseCeilingAndResume = () => {
+    if (!runId) {
+      return;
+    }
+    const floor = Math.max(scenario?.tokenCeiling ?? 0, tokens.total, 1);
+    const raised = Math.ceil(floor * 1.5);
+    void api.patchRun(runId, raised).then(() => api.play(runId, 1400));
+  };
 
   if (runStatus === 'empty' || runStatus === 'complete') {
     return null;
@@ -91,6 +104,31 @@ export function Banner() {
           paused
         </span>
         <span style={{ fontSize: 'var(--size-data-m)' }}>{message}</span>
+        {stalledCause === 'cost-ceiling' && (
+          <>
+            <div style={{ flex: 1 }} />
+            <button
+              type="button"
+              onClick={raiseCeilingAndResume}
+              className="pn-mono"
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: 4,
+                minHeight: 28,
+                padding: '0 var(--s-3)',
+                border: 'var(--line-1) solid var(--pending-line)',
+                borderRadius: 'var(--r-1)',
+                background: 'transparent',
+                color: 'var(--pending-hi)',
+                cursor: 'pointer',
+                fontSize: 'var(--size-data-s)',
+              }}
+            >
+              raise ceiling and resume
+            </button>
+          </>
+        )}
       </div>
     );
   }

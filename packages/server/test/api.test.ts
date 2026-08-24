@@ -110,4 +110,33 @@ describe('HTTP API', () => {
     expect(Array.isArray(fateRes.body)).toBe(true);
     expect(fateRes.body.length).toBeGreaterThan(0);
   });
+
+  it('PATCH /api/runs/:id raises the token ceiling, which the run then reads live', async () => {
+    const { app } = harness;
+    const createRes = await request(app)
+      .post('/api/runs')
+      .send({ scenario: 'triad', provider: 'stub', tokenCeiling: 1 })
+      .expect(201);
+    const { runId } = createRes.body as { runId: string };
+
+    // The ceiling of 1 is exhausted immediately, so the very first step pauses the run.
+    const stepRes = await request(app).post(`/api/runs/${runId}/step`).expect(200);
+    expect(stepRes.body.runStatus).toBe('paused');
+    expect(stepRes.body.stalledCause).toBe('cost-ceiling');
+
+    const patchRes = await request(app)
+      .patch(`/api/runs/${runId}`)
+      .send({ tokenCeiling: 1_000_000 })
+      .expect(200);
+    expect(patchRes.body.tick).toBeDefined();
+
+    const scenarioRes = await request(app).get(`/api/runs/${runId}/scenario`).expect(200);
+    expect(scenarioRes.body.tokenCeiling).toBe(1_000_000);
+
+    // The run's own status reflects the raised ceiling without needing a restart.
+    const afterStep = await request(app).post(`/api/runs/${runId}/step`).expect(200);
+    expect(afterStep.body.runStatus).not.toBe('paused');
+
+    await request(app).patch('/api/runs/no-such-run').send({ tokenCeiling: 5 }).expect(404);
+  });
 });

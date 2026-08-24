@@ -20,7 +20,10 @@ export function boot(): ReturnType<typeof createServer> {
     scenariosDir: join(REPO_ROOT, 'scenarios'),
   });
 
-  const consoleDistDir = join(REPO_ROOT, 'packages', 'console', 'dist');
+  // Overridable so `pnpm start` (or a test) can point the server at a console build that
+  // isn't `packages/console/dist` — e.g. serve-console.test.ts's throwaway fake dist.
+  const consoleDistDir =
+    process.env.THEOGONY_CONSOLE_DIST ?? join(REPO_ROOT, 'packages', 'console', 'dist');
 
   const app = createHttpApp({
     runManager,

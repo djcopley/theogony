@@ -146,6 +146,17 @@ export const api = {
     return req(`/api/runs/${runId}/pause`, { method: 'POST' });
   },
 
+  /** `PATCH /api/runs/:id` — raises (or clears, `null`) a run's token ceiling. The cost-ceiling
+   * banner's "raise ceiling and resume" affordance calls this, then `play`, to unpause a run
+   * that hit its budget (Task 21). */
+  patchRun(runId: RunId, tokenCeiling: number | null): Promise<RunStatus> {
+    return req(`/api/runs/${runId}`, {
+      method: 'PATCH',
+      headers: JSON_HEADERS,
+      body: JSON.stringify({ tokenCeiling }),
+    });
+  },
+
   events(
     runId: RunId,
     opts: { branch?: string; fromTick?: number; toTick?: number } = {},

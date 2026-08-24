@@ -172,6 +172,42 @@ describe('Banner copy per run status', () => {
     expect(message.textContent).toContain('Raise the ceiling to resume');
   });
 
+  it('raises the ceiling and resumes play when the resume affordance is clicked', async () => {
+    useStore.setState({
+      runStatus: 'paused',
+      stalledCause: 'cost-ceiling',
+      agents: [{ agent: 'zeus', state: 'declared' }],
+      scenario: { tokenCeiling: 100 } as ReturnType<typeof useStore.getState>['scenario'],
+      tokens: { perTick: 10, total: 120 },
+    });
+    render(<Banner />);
+    const fetchMock = globalThis.fetch as ReturnType<typeof vi.fn>;
+    fetchMock.mockClear();
+
+    screen.getByText('raise ceiling and resume').click();
+
+    await vi.waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledWith(
+        '/api/runs/run_41/play',
+        expect.objectContaining({ method: 'POST' }),
+      );
+    });
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/api/runs/run_41',
+      expect.objectContaining({ method: 'PATCH', body: JSON.stringify({ tokenCeiling: 180 }) }),
+    );
+  });
+
+  it('does not show the resume affordance for a non-budget stalled cause', () => {
+    useStore.setState({
+      runStatus: 'paused',
+      stalledCause: 'auth',
+      agents: [{ agent: 'zeus', state: 'declared' }],
+    });
+    render(<Banner />);
+    expect(screen.queryByText('raise ceiling and resume')).not.toBeInTheDocument();
+  });
+
   it('renders nothing for a plain operator-initiated pause (no stalledCause)', () => {
     useStore.setState({
       runStatus: 'paused',

@@ -160,6 +160,21 @@ export class RunManager {
     return entry;
   }
 
+  /** `PATCH /api/runs/:id`: raises (or clears) a run's token ceiling — the resume affordance on
+   * the console's cost-ceiling banner. Persists to the run row (`repo.setTokenCeiling`, which
+   * `tick/machine.ts`'s `resumeIfPossible`/`isBudgetExceeded` already read fresh on every check —
+   * see its doc comment) and keeps the cached `RunEntry.scenario` snapshot in sync so later reads
+   * of `GET /api/runs/:id/scenario` reflect the change too. Returns `false` if no such run. */
+  setTokenCeiling(runId: RunId, tokenCeiling: number | null): boolean {
+    const entry = this.get(runId);
+    if (!entry) {
+      return false;
+    }
+    entry.repo.setTokenCeiling(runId, tokenCeiling);
+    entry.scenario = { ...entry.scenario, tokenCeiling };
+    return true;
+  }
+
   private readMeta(runId: RunId): RunMeta {
     try {
       const raw = readFileSync(this.metaPath(runId), 'utf-8');
