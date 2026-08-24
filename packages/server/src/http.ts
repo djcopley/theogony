@@ -1,7 +1,12 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
-import type { NewEvent, RunId } from '@theogony/core';
-import { PROJECTIONS, loadFateCards, loadScenario } from '@theogony/engine';
+import type { NewEvent, RunId, SimEvent } from '@theogony/core';
+import {
+  InterventionInFlightError,
+  PROJECTIONS,
+  loadFateCards,
+  loadScenario,
+} from '@theogony/engine';
 import type { Request, Response } from 'express';
 import express from 'express';
 import { z } from 'zod';
@@ -12,6 +17,7 @@ import {
 } from './interventions.js';
 import type { Lever } from './interventions.js';
 import type { RunEntry, RunManager } from './runs.js';
+import { UnsafeIdError, assertSafeId } from './safe-id.js';
 
 export interface HttpOptions {
   runManager: RunManager;
@@ -36,6 +42,7 @@ class NotFoundError extends Error {}
 class BadRequestError extends Error {}
 
 function requireRun(runManager: RunManager, id: string): RunEntry {
+  assertSafeId(id, 'run id');
   const entry = runManager.get(id);
   if (!entry) {
     throw new NotFoundError(`no run '${id}'`);
@@ -45,7 +52,27 @@ function requireRun(runManager: RunManager, id: string): RunEntry {
 
 function queryBranch(req: Request, entry: RunEntry): string {
   const raw = req.query.branch;
-  return typeof raw === 'string' ? raw : entry.engine.currentBranch();
+  if (typeof raw !== 'string') {
+    return entry.engine.currentBranch();
+  }
+  assertSafeId(raw, 'branch id');
+  return raw;
+}
+
+/**
+ * `Repository.readBranch` stitches a forked branch's history by walking its parent chain, but
+ * every stitched row keeps the ORIGINAL branch id it was appended under (the persistence layer's
+ * contract: branch lineage is a fact about how the log was built, not something individual event
+ * rows get rewritten to reflect — see `persistence/repository.ts#readBranch`'s doc comment). The
+ * API boundary is where that lineage gets resolved into the view a client actually wants: every
+ * console consumer (and this server's own WS path for live events) treats `SimEvent.branchId` as
+ * "which branch is this event part of, from the reader's point of view" and filters on it, so a
+ * fork's pre-fork events arriving still stamped with the ROOT branch id would silently vanish from
+ * a branch-filtered view (Critical 1). Re-stamping here — once, at serialization — keeps that
+ * contract true for every reader without pushing branch-lineage awareness into every consumer.
+ */
+function stampBranch(events: SimEvent[], branch: string): SimEvent[] {
+  return events.map((e) => (e.branchId === branch ? e : { ...e, branchId: branch }));
 }
 
 function queryTick(req: Request, fallback: number): number {
@@ -125,8 +152,11 @@ export function createHttpApp(opts: HttpOptions): express.Express {
     h((req, res) => {
       const entry = requireRun(runManager, req.params.id as string);
       const body = PlayBody.parse(req.body);
+      // Important 6: clamp to a floor of 50ms — a 0 (or otherwise tiny) delayMs would busy-loop
+      // runContinuous's step/sleep cycle with no yield worth the name between ticks.
+      const delayMs = Math.max(50, body.delayMs);
       // Fire-and-forget: runContinuous loops until paused, so the request must not await it.
-      entry.engine.runContinuous(body.delayMs).catch(() => undefined);
+      entry.engine.runContinuous(delayMs).catch(() => undefined);
       res.status(202).json(statusPayload(entry));
     }),
   );
@@ -148,9 +178,10 @@ export function createHttpApp(opts: HttpOptions): express.Express {
       const currentTick = entry.engine.status().tick;
       const toTick = queryTick(req, currentTick);
       const fromTick = typeof req.query.fromTick === 'string' ? Number(req.query.fromTick) : 0;
-      const events = entry.repo
-        .readBranch(entry.engine.runId, branch, toTick)
-        .filter((e) => e.tick >= fromTick);
+      const events = stampBranch(
+        entry.repo.readBranch(entry.engine.runId, branch, toTick).filter((e) => e.tick >= fromTick),
+        branch,
+      );
       res.json(events);
     }),
   );
@@ -180,6 +211,7 @@ export function createHttpApp(opts: HttpOptions): express.Express {
       const branch = queryBranch(req, entry);
       const tick = queryTick(req, entry.engine.status().tick);
       const agent = req.params.agent as string;
+      assertSafeId(agent, 'agent id');
 
       const dir = join(promptDir, entry.engine.runId, branch, String(tick));
       const promptPath = join(dir, `${agent}.prompt.txt`);
@@ -322,8 +354,12 @@ export function createHttpApp(opts: HttpOptions): express.Express {
       res.status(400).json({ error: 'invalid request body', issues: err.issues });
       return;
     }
-    if (err instanceof BadRequestError) {
+    if (err instanceof BadRequestError || err instanceof UnsafeIdError) {
       res.status(400).json({ error: err.message });
+      return;
+    }
+    if (err instanceof InterventionInFlightError) {
+      res.status(409).json({ error: 'the tick is resolving — commit the lever when it settles' });
       return;
     }
     res.status(500).json({ error: err instanceof Error ? err.message : String(err) });

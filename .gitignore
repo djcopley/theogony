@@ -27,3 +27,7 @@ pnpm-debug.log*
 
 # Test coverage
 coverage/
+
+# Run databases (Spec §9)
+runs/*
+!runs/.gitkeep

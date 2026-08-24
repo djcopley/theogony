@@ -186,4 +186,49 @@ describe('token budget (Task 9, Spec §A2.4)', () => {
     expect(engine.status().runStatus).toBe('paused');
     expect(engine.status().stalledCause).toBe('cost-ceiling');
   });
+
+  it('Important 6: runContinuous returns promptly once the run pauses on the cost ceiling, ' +
+    'instead of busy-looping no-op step() calls forever', async () => {
+    const scenario = makeScenario(100); // one 120-token call already exceeds this
+    let calls = 0;
+    const provider: ModelProvider = {
+      kind: 'stub',
+      async complete(): Promise<ModelResponse> {
+        calls++;
+        return {
+          text: '',
+          toolCalls: [{ name: 'noop', args: {} }],
+          usage: { inputTokens: 60, outputTokens: 60 },
+        };
+      },
+    };
+    const engine = createEngine({
+      repo,
+      provider,
+      rng: createRng('s'),
+      logger: createLogger(() => {}),
+      scenario,
+      tools: TOOLS,
+      promptDir,
+    });
+
+    // Before the fix, runContinuous only exited on its own local `paused` flag (never set by a
+    // budget pause) or `until`, so it would spin `step()` — a no-op once paused — forever, never
+    // resolving. `until: () => false` proves the fix isn't accidentally relying on `until` to
+    // exit: the run's own row status is what stops the loop.
+    const start = Date.now();
+    await Promise.race([
+      engine.runContinuous(1, () => false),
+      new Promise((_resolve, reject) =>
+        setTimeout(() => reject(new Error('runContinuous did not return within 2s')), 2000),
+      ),
+    ]);
+    const elapsed = Date.now() - start;
+
+    expect(engine.status().runStatus).toBe('paused');
+    expect(engine.status().stalledCause).toBe('cost-ceiling');
+    // Exactly one step actually ran (the one that tripped the ceiling) — the loop did not spin.
+    expect(calls).toBe(1);
+    expect(elapsed).toBeLessThan(1000);
+  });
 });

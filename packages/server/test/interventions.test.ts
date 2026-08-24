@@ -277,4 +277,36 @@ describe('interventions over HTTP', () => {
   it('unknown lever 404s', async () => {
     await request(harness.app).post(`/api/runs/${runId}/intervene/nonsense`).send({}).expect(404);
   });
+
+  it('Important 5: intervening while a step is in flight 409s with refusal-voice copy, then ' +
+    'succeeds once the step settles', async () => {
+    const entry = harness.runManager.get(runId);
+    if (!entry) throw new Error('run not found');
+
+    // Deliberately not awaited: `Engine.step()` sets its in-flight flag synchronously before its
+    // first `await`, so by the time this call returns control to us, a real step is genuinely
+    // "in flight" for the remainder of this synchronous block and the following microtasks.
+    const stepPromise = entry.engine.step();
+
+    expect(() => entry.engine.intervene([])).toThrow();
+
+    const res = await request(harness.app)
+      .post(`/api/runs/${runId}/intervene/oracle`)
+      .send({ text: 'mid-tick', audience: 'all' });
+    // The step may have settled by the time the HTTP round-trip completes (no hard real-time
+    // guarantee over an actual socket) — assert the CONTRACT: either it's still in flight (409,
+    // refusal-voice copy) or it already finished (200). What must never happen is a 500 (a raw
+    // PK-violation escaping as an unhandled error).
+    expect([200, 409]).toContain(res.status);
+    if (res.status === 409) {
+      expect(res.body.error).toMatch(/tick is resolving/);
+    }
+
+    await stepPromise;
+    // Always succeeds once settled.
+    await request(harness.app)
+      .post(`/api/runs/${runId}/intervene/oracle`)
+      .send({ text: 'after settle', audience: 'all' })
+      .expect(200);
+  });
 });

@@ -139,4 +139,112 @@ describe('HTTP API', () => {
 
     await request(app).patch('/api/runs/no-such-run').send({ tokenCeiling: 5 }).expect(404);
   });
+
+  it('Critical 1: GET /api/runs/:id/events for a forked branch re-stamps stitched pre-fork ' +
+    "events with the fork's own branchId, so a console consumer that filters by branchId sees " +
+    'continuous history', async () => {
+    const { app } = harness;
+    const createRes = await request(app)
+      .post('/api/runs')
+      .send({ scenario: 'triad', provider: 'stub' })
+      .expect(201);
+    const { runId, branch: rootBranch } = createRes.body as { runId: string; branch: string };
+
+    // Run the root branch to tick 2 (ticks 0, 1, 2).
+    for (let i = 0; i < 3; i++) {
+      await request(app).post(`/api/runs/${runId}/step`).expect(200);
+    }
+
+    const forkRes = await request(app)
+      .post(`/api/runs/${runId}/fork`)
+      .send({ atTick: 1, name: 'lineage' })
+      .expect(201);
+    const { branchId: forkBranch } = forkRes.body as { branchId: string };
+    expect(forkBranch).not.toBe(rootBranch);
+
+    await request(app).post(`/api/runs/${runId}/branch`).send({ branch: forkBranch }).expect(200);
+
+    // Per fork-equivalence.test.ts's doc comment: a freshly forked branch has no tick_state of
+    // its own, so step() must be called the same number of times as a from-scratch run to reach
+    // the same tick — ticks below the fork point are fast no-ops through the parent chain, only
+    // tick 1 (the fork point) and beyond do real, independently-resolved work.
+    for (let i = 0; i < 3; i++) {
+      await request(app).post(`/api/runs/${runId}/step`).expect(200);
+    }
+
+    const eventsRes = await request(app)
+      .get(`/api/runs/${runId}/events`)
+      .query({ branch: forkBranch })
+      .expect(200);
+    const events = eventsRes.body as { tick: number; branchId: string; type: string }[];
+
+    // Pre-fork history (tick 0) must be present...
+    expect(events.some((e) => e.tick === 0)).toBe(true);
+    // ...and every event returned for this branch-filtered read — pre-fork AND post-fork —
+    // carries the FORK's branchId, never the root's. This is the exact bug: `Repository
+    // .readBranch` stitches pre-fork rows in under their ORIGINAL (root) branch id, and every
+    // console consumer filters `e.branchId === selectedBranch`, so without the server-boundary
+    // re-stamp the pre-fork events would silently vanish from this branch-filtered view.
+    expect(events.every((e) => e.branchId === forkBranch)).toBe(true);
+    expect(events.some((e) => e.branchId === rootBranch)).toBe(false);
+
+    // Projections over this exact server-shaped payload produce continuous state (not a fold
+    // that starts mid-story from an empty tick-0): zeus was already selected/declared before the
+    // fork, so an events[] that silently dropped pre-fork rows would leave world power/positions
+    // at their scenario-initial values instead of reflecting ticks 0 and 1.
+    expect(events.some((e) => e.type === 'agent.selected' && e.tick === 0)).toBe(true);
+    expect(events.some((e) => e.type === 'tick.phase' && e.tick === 2)).toBe(true);
+
+    // The root branch's own read is unaffected — still stamped with the root's own id.
+    const rootEventsRes = await request(app)
+      .get(`/api/runs/${runId}/events`)
+      .query({ branch: rootBranch })
+      .expect(200);
+    const rootEvents = rootEventsRes.body as { branchId: string }[];
+    expect(rootEvents.every((e) => e.branchId === rootBranch)).toBe(true);
+  });
+
+  it('Important 4: path-traversal attempts in :id/:agent/?branch 400 rather than touching the ' +
+    'filesystem; existing happy paths are unaffected', async () => {
+    const { app } = harness;
+    const createRes = await request(app)
+      .post('/api/runs')
+      .send({ scenario: 'triad', provider: 'stub' })
+      .expect(201);
+    const { runId, branch } = createRes.body as { runId: string; branch: string };
+    await request(app).post(`/api/runs/${runId}/step`).expect(200);
+
+    // `..` alone is normalized away by Express's own router before any handler runs (it
+    // collapses `/api/runs/../status` to `/api/status`, which 404s — a different, pre-existing
+    // layer of protection) — the id values below are the ones that DO reach `requireRun`, where
+    // `assertSafeId` is the only thing standing between them and a path join.
+    const traversalIds = ['..%2F..%2Fetc%2Fpasswd', '%2e%2e%2f', 'a%2Fb', 'a%5Cb'];
+    for (const id of traversalIds) {
+      await request(app).get(`/api/runs/${id}/status`).expect(400);
+    }
+    await request(app).get('/api/runs/../status').expect(404);
+
+    await request(app)
+      .get(`/api/runs/${runId}/agents/${encodeURIComponent('../../etc/passwd')}/context`)
+      .query({ tick: 0 })
+      .expect(400);
+
+    await request(app)
+      .get(`/api/runs/${runId}/events`)
+      .query({ branch: '../../etc/passwd' })
+      .expect(400);
+
+    await request(app)
+      .post('/api/runs')
+      .send({ scenario: '../../etc/passwd', provider: 'stub' })
+      .expect(400);
+
+    // Happy paths: real ids with dots/hyphens (matching e.g. `triad-root`, `forged.3.slug`)
+    // still work fine.
+    await request(app).get(`/api/runs/${runId}/status`).expect(200);
+    await request(app)
+      .get(`/api/runs/${runId}/agents/zeus/context`)
+      .query({ branch, tick: 0 })
+      .expect(200);
+  });
 });

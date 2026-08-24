@@ -58,6 +58,10 @@ export function attachWs(server: Server, runManager: RunManager): WebSocketServe
     socket.on('close', () => {
       unsubscribe();
     });
+    // Minor 9: an unhandled 'error' on a ws socket (e.g. a mid-write ECONNRESET) would otherwise
+    // surface as an uncaught exception at the process level — 'close' still fires afterward and
+    // does the real cleanup (unsubscribe), so this listener only needs to exist, not do anything.
+    socket.on('error', () => undefined);
   });
 
   return wss;

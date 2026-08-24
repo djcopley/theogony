@@ -72,8 +72,30 @@ export interface Engine {
    * `repo.appendEvents` + `onEvents` notification path as tick events, so WS subscribers see
    * interventions exactly like any other event batch. Returns the appended `SimEvent`s (with
    * `runId`/`branchId`/`tick`/`seq` stamped).
+   *
+   * Throws `InterventionInFlightError` if a `step()`/`runContinuous()` call is currently
+   * mid-tick — see that error's doc comment for why.
    */
   intervene(events: NewEvent[], tick?: number): SimEvent[];
+}
+
+/**
+ * Important 5: `TickMachine.step` captures its `seqCounter` once at the top of a tick from
+ * `repo.readTick(...).length`, then allocates every phase's event seqs off that in-memory counter
+ * without re-reading the table. `Engine.intervene`, by contrast, computes its seq from a fresh
+ * `repo.readTick` count at call time. A concurrent `intervene()` call arriving while a `step()` is
+ * mid-tick can therefore compute a seq that a phase already in flight is about to also use — both
+ * writers see the same "next" seq and collide on the `(run_id, branch_id, tick, seq)` primary key.
+ *
+ * Rather than interleaving the two writers safely, `intervene()` simply refuses to run while a
+ * step is in flight: the caller (the HTTP layer) surfaces this as a 409 the operator can retry
+ * once the tick settles — simpler, and always correct, since an intervention lever is a deliberate
+ * act, not something that needs to win a race against the tick machine.
+ */
+export class InterventionInFlightError extends Error {
+  constructor() {
+    super('a tick is currently resolving; intervene() cannot run concurrently with step()');
+  }
 }
 
 const ROOT_BRANCH_NAME = 'root';
@@ -91,6 +113,9 @@ export function createEngine(deps: EngineDeps): Engine {
 
   let branch = rootBranchId;
   let paused = false;
+  // Important 5: true for the duration of any in-progress machine.step() call — guards
+  // intervene() against the seq-collision race described on InterventionInFlightError above.
+  let stepInFlight = false;
   const listeners = new Set<(events: SimEvent[]) => void>();
 
   // The three-layer assembler (Task 8): `deps.assembler` (a plain function) remains the seam
@@ -193,15 +218,30 @@ export function createEngine(deps: EngineDeps): Engine {
       };
     },
 
-    step(): Promise<void> {
-      return machine.step(branch);
+    async step(): Promise<void> {
+      stepInFlight = true;
+      try {
+        await machine.step(branch);
+      } finally {
+        stepInFlight = false;
+      }
     },
 
     async runContinuous(delayMs: number, until?: () => boolean): Promise<void> {
       paused = false;
-      while (!paused && !(until?.() ?? false)) {
-        await machine.step(branch);
-        if (paused || (until?.() ?? false)) {
+      // Important 6: also exit once the run's own status stops being 'active' — a run paused by
+      // the tick machine itself (e.g. hitting its cost ceiling, `pauseForBudget` in
+      // tick/machine.ts) leaves `paused` (this closure's local flag) false, so without this check
+      // the loop would busy-spin no-op `step()` calls forever instead of actually stopping.
+      const runStillActive = (): boolean => (repo.getRun(runId)?.status ?? 'active') === 'active';
+      while (!paused && runStillActive() && !(until?.() ?? false)) {
+        stepInFlight = true;
+        try {
+          await machine.step(branch);
+        } finally {
+          stepInFlight = false;
+        }
+        if (paused || !runStillActive() || (until?.() ?? false)) {
           break;
         }
         await new Promise<void>((resolve) => setTimeout(resolve, delayMs));
@@ -224,6 +264,9 @@ export function createEngine(deps: EngineDeps): Engine {
     },
 
     intervene(events: NewEvent[], tick?: number): SimEvent[] {
+      if (stepInFlight) {
+        throw new InterventionInFlightError();
+      }
       const targetTick = tick ?? repo.getPhase(runId, branch)?.tick ?? 0;
       const existingCount = repo.readTick(runId, branch, targetTick).length;
       const stamped: SimEvent[] = events.map((e, i) => ({

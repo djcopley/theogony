@@ -12,6 +12,7 @@ import {
   narrateTick,
   openRepository,
 } from '@theogony/engine';
+import { assertSafeId } from './safe-id.js';
 
 export type SupportedProviderKind = 'stub' | 'subscription';
 
@@ -55,10 +56,12 @@ export class RunManager {
   }
 
   private dbPath(runId: RunId): string {
+    assertSafeId(runId, 'run id');
     return join(this.opts.runsDir, `${runId}.db`);
   }
 
   private metaPath(runId: RunId): string {
+    assertSafeId(runId, 'run id');
     return join(this.opts.runsDir, `${runId}.meta.json`);
   }
 
@@ -120,6 +123,7 @@ export class RunManager {
     providerKind: SupportedProviderKind,
     tokenCeiling?: number,
   ): RunEntry {
+    assertSafeId(scenarioName, 'scenario name');
     const scenarioPath = join(this.opts.scenariosDir, `${scenarioName}.json`);
     const scenario = loadScenario(scenarioPath);
     const effective: Scenario =
