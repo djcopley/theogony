@@ -1,8 +1,9 @@
 import { createRng } from '@theogony/core';
 import { describe, expect, it } from 'vitest';
 import { createApiKeyProvider } from '../src/providers/apikey.js';
+import { DEFAULT_MODEL_MAP, resolveModel } from '../src/providers/models.js';
 import { createProvider } from '../src/providers/registry.js';
-import { createSubscriptionProvider } from '../src/providers/subscription.js';
+import { bareToolName, createSubscriptionProvider } from '../src/providers/subscription.js';
 
 const rng = createRng('providers-test');
 
@@ -14,6 +15,14 @@ describe('createSubscriptionProvider', () => {
   it('has kind "subscription"', () => {
     const provider = createSubscriptionProvider({ modelMap: { standard: 'claude-sonnet-5' } });
     expect(provider.kind).toBe('subscription');
+  });
+
+  it('strips the mcp server prefix off tool_use names', () => {
+    expect(bareToolName('mcp__theogony__bless')).toBe('bless');
+  });
+
+  it('leaves an unprefixed tool name alone', () => {
+    expect(bareToolName('bless')).toBe('bless');
   });
 });
 
@@ -36,6 +45,11 @@ describe('registry createProvider', () => {
   it("builds an 'apikey' provider from config", () => {
     const provider = createProvider({ kind: 'apikey', apiKey: 'sk-test', modelMap: {} }, rng);
     expect(provider.kind).toBe('apikey');
+  });
+
+  it('defaults the model map so scenario tiers resolve to real model ids', () => {
+    expect(DEFAULT_MODEL_MAP.best).toMatch(/^claude-/);
+    expect(resolveModel(DEFAULT_MODEL_MAP, 'best')).toBe(DEFAULT_MODEL_MAP.best);
   });
 
   it("throws for 'apikey' with no apiKey", () => {

@@ -1,4 +1,5 @@
 import type { ModelProvider, ModelRequest, ModelResponse } from '@theogony/core';
+import { resolveModel } from './models.js';
 
 const ANTHROPIC_VERSION = '2023-06-01';
 const MESSAGES_URL = 'https://api.anthropic.com/v1/messages';
@@ -83,7 +84,7 @@ export function createApiKeyProvider(opts: {
   return {
     kind: 'apikey',
     async complete(req: ModelRequest): Promise<ModelResponse> {
-      const model = opts.modelMap[req.model] ?? req.model;
+      const model = resolveModel(opts.modelMap, req.model);
       const res = await fetch(MESSAGES_URL, {
         method: 'POST',
         headers: {

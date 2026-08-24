@@ -1,5 +1,6 @@
 import type { ModelProvider, RNG } from '@theogony/core';
 import { createApiKeyProvider } from './apikey.js';
+import { DEFAULT_MODEL_MAP } from './models.js';
 import { type StubScript, createStubProvider } from './stub.js';
 import { createSubscriptionProvider } from './subscription.js';
 
@@ -8,11 +9,17 @@ export type ProviderKind = 'subscription' | 'apikey' | 'stub';
 export interface ProviderConfig {
   kind: ProviderKind;
   stubScript?: StubScript;
-  /** 'subscription'/'apikey' only: maps a `Persona.modelTier` string to a real Claude model id. */
+  /** 'subscription'/'apikey' only: maps a `Persona.modelTier` string to a real Claude model id.
+   * Merged over `DEFAULT_MODEL_MAP`, which already covers every tier the shipped scenarios use;
+   * only tiers named here override it. */
   modelMap?: Record<string, string>;
   /** 'apikey' only: passed straight through to `createApiKeyProvider` — NEVER read from
    * `process.env.ANTHROPIC_API_KEY` here or by any caller of this function (Spec §A2.1). */
   apiKey?: string;
+}
+
+function mergedModelMap(cfg: ProviderConfig): Record<string, string> {
+  return { ...DEFAULT_MODEL_MAP, ...(cfg.modelMap ?? {}) };
 }
 
 /** Builds a ModelProvider for the given config (Task 9: real subscription/apikey providers). */
@@ -23,12 +30,12 @@ export function createProvider(cfg: ProviderConfig, rng: RNG): ModelProvider {
       return createStubProvider(script, rng);
     }
     case 'subscription':
-      return createSubscriptionProvider({ modelMap: cfg.modelMap ?? {} });
+      return createSubscriptionProvider({ modelMap: mergedModelMap(cfg) });
     case 'apikey':
       if (!cfg.apiKey) {
         throw new Error("createProvider: kind 'apikey' requires opts.apiKey");
       }
-      return createApiKeyProvider({ apiKey: cfg.apiKey, modelMap: cfg.modelMap ?? {} });
+      return createApiKeyProvider({ apiKey: cfg.apiKey, modelMap: mergedModelMap(cfg) });
   }
 }
 

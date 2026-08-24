@@ -7,6 +7,7 @@ import {
 } from '@anthropic-ai/claude-agent-sdk';
 import type { ModelProvider, ModelRequest, ModelResponse } from '@theogony/core';
 import { z } from 'zod';
+import { resolveModel } from './models.js';
 
 const TOOL_SERVER_NAME = 'theogony';
 
@@ -35,7 +36,12 @@ const TOOL_SERVER_NAME = 'theogony';
  *    the engine cares about is extracted straight from the assistant message's `tool_use`
  *    content block below, never from this handler's `args`.
  *  - `options.maxTurns: 1` bounds this to one user-turn/assistant-turn round trip, matching
- *    "single-turn query() per complete()".
+ *    "single-turn query() per complete()". A turn that ends in a tool_use block cannot then
+ *    reach a `success` result under that bound — the SDK needs a further turn to consume the
+ *    tool_result — so an `error_max_turns` result after at least one assistant message is the
+ *    NORMAL termination for a tool call and is accepted, not thrown. `text`/`usage` then come
+ *    from the streamed assistant blocks and the error result's own `usage` (a
+ *    `SDKResultError` carries no `result` string).
  *  - toolCalls surfaced back: every `tool_use` content block seen across the turn's assistant
  *    message(s) (the CLI can stream one block per message), in encounter order.
  *  - text: `SDKResultSuccess.result`, which the SDK documents as "the final assistant text",
@@ -63,8 +69,14 @@ function buildToolShape(inputSchema: Record<string, unknown>): AnyZodRawShape {
   return shape;
 }
 
+const MCP_TOOL_PREFIX = `mcp__${TOOL_SERVER_NAME}__`;
+
 function mcpToolName(name: string): string {
-  return `mcp__${TOOL_SERVER_NAME}__${name}`;
+  return `${MCP_TOOL_PREFIX}${name}`;
+}
+
+export function bareToolName(name: string): string {
+  return name.startsWith(MCP_TOOL_PREFIX) ? name.slice(MCP_TOOL_PREFIX.length) : name;
 }
 
 function buildToolServer(
@@ -103,7 +115,7 @@ export function createSubscriptionProvider(opts: {
   return {
     kind: 'subscription',
     async complete(req: ModelRequest): Promise<ModelResponse> {
-      const model = opts.modelMap[req.model] ?? req.model;
+      const model = resolveModel(opts.modelMap, req.model);
       const toolServer = buildToolServer(req.toolDefs);
       const allowedTools = req.toolDefs.map((def) => mcpToolName(def.name));
 
@@ -120,6 +132,8 @@ export function createSubscriptionProvider(opts: {
       });
 
       const toolCalls: ModelResponse['toolCalls'] = [];
+      let streamedText = '';
+      let sawAssistant = false;
       let text = '';
       let usage = { inputTokens: 0, outputTokens: 0 };
 
@@ -128,18 +142,26 @@ export function createSubscriptionProvider(opts: {
           if (msg.error) {
             throw new Error(`subscription provider: assistant error '${msg.error}'`);
           }
+          sawAssistant = true;
           for (const block of msg.message.content) {
             if (block.type === 'tool_use') {
-              toolCalls.push({ name: block.name, args: isRecord(block.input) ? block.input : {} });
+              toolCalls.push({
+                name: bareToolName(block.name),
+                args: isRecord(block.input) ? block.input : {},
+              });
+            } else if (block.type === 'text') {
+              streamedText += block.text;
             }
           }
         } else if (msg.type === 'result') {
-          if (msg.subtype !== 'success') {
+          const turnComplete =
+            msg.subtype === 'success' || (msg.subtype === 'error_max_turns' && sawAssistant);
+          if (!turnComplete) {
             const detail =
               'errors' in msg && msg.errors.length > 0 ? `: ${msg.errors.join('; ')}` : '';
             throw new Error(`subscription provider: result '${msg.subtype}'${detail}`);
           }
-          text = msg.result;
+          text = msg.subtype === 'success' ? msg.result : streamedText.trim();
           usage = {
             inputTokens: msg.usage.input_tokens,
             outputTokens: msg.usage.output_tokens,

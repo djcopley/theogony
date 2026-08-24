@@ -7,6 +7,7 @@ export const ENGINE_DEPENDS_ON = CORE_PACKAGE_NAME;
 
 export * from './persistence/index.js';
 export * from './providers/stub.js';
+export * from './providers/models.js';
 export * from './providers/registry.js';
 export * from './log.js';
 export * from './engine.js';
